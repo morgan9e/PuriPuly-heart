@@ -9,6 +9,7 @@ from puripuly_heart.composition.application_runtime import (
     compose_application_runtime,
 )
 from puripuly_heart.core.runtime_logging import RuntimeLoggingSinks
+from puripuly_heart.ui.i18n import t_for_locale
 
 
 def compose_ui_application(
@@ -23,4 +24,5 @@ def compose_ui_application(
         config_path=config_path,
         runtime_logging_sinks=runtime_logging_sinks,
         vrchat_osc_presence=vrchat_osc_presence,
+        localized_text=t_for_locale,
     )

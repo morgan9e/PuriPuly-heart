@@ -1,4 +1,5 @@
 pub mod bridge;
+pub mod dashboard;
 mod frame_cycle;
 pub mod logging;
 pub mod manifest;

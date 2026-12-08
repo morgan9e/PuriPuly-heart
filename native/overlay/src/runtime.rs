@@ -2806,6 +2806,9 @@ async fn run_with_manifest_and_profile(
 
 pub async fn run_cli(args: &[String]) -> i32 {
     if args.get(1).is_some_and(|argument| argument == "--role") {
+        if args.get(2).is_some_and(|role| role == "dashboard") {
+            return crate::dashboard::run_cli(args).await;
+        }
         return crate::photo::run_cli(args).await;
     }
     if args.len() == 2 && args[1] == "--version" {

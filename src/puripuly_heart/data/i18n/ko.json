@@ -888,5 +888,13 @@
   "settings.presentation.account.signed_in": "로그인됨",
   "settings.presentation.account.signed_out": "로그아웃",
   "settings.presentation.desktop_position": "데스크톱 오버레이 위치",
-  "settings.presentation.desktop_position.default": "기본 위치"
+  "settings.presentation.desktop_position.default": "기본 위치",
+  "steamvr_dashboard.on": "켜짐",
+  "steamvr_dashboard.off": "꺼짐",
+  "steamvr_dashboard.peer_terms_required": "LISTEN을 쓰려면 PuriPuly 데스크톱 앱에서 한 번 켜고 안내에 동의해 주세요.",
+  "steamvr_dashboard.back": "뒤로",
+  "steamvr_dashboard.language.self_source": "내 언어",
+  "steamvr_dashboard.language.self_target": "번역 언어",
+  "steamvr_dashboard.language.peer_source": "상대 언어",
+  "steamvr_dashboard.language.peer_target": "표시 언어"
 }

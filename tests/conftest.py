@@ -107,6 +107,17 @@ def memory_osc_transports(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_steamvr_dashboard(monkeypatch):
+    """Never start the real SteamVR dashboard child, even when SteamVR is running."""
+    from puripuly_heart.composition import application_runtime
+
+    async def steamvr_not_running() -> bool:
+        return False
+
+    monkeypatch.setattr(application_runtime, "steamvr_process_running", steamvr_not_running)
+
+
+@pytest.fixture(autouse=True)
 def _isolated_user_data_dirs(tmp_path_factory, monkeypatch):
     root = tmp_path_factory.mktemp("user-data")
     for name in ("LOCALAPPDATA", "APPDATA", "XDG_CONFIG_HOME"):

@@ -145,6 +145,11 @@ from puripuly_heart.app.services.settings.settings_runtime_effects import (
     SettingsRuntimeEffectsState,
 )
 from puripuly_heart.app.services.settings_secrets import SettingsSecretsOwner
+from puripuly_heart.app.services.steamvr_dashboard import (
+    DashboardControlState,
+    SteamVrDashboardOwner,
+    steamvr_process_running,
+)
 from puripuly_heart.app.services.ui_application import UiApplicationBoundary
 from puripuly_heart.app.services.ui_application_state import UiApplicationStateOwner
 from puripuly_heart.app.wiring import (
@@ -477,6 +482,7 @@ def compose_application_runtime(
     local_asr_evidence_sink: (
         Callable[[LocalASRProductionCompositionAccessPort], None] | None
     ) = None,
+    localized_text: Callable[[str, str], str] | None = None,
 ) -> UiApplicationPort:
     http_extensions = HttpExtensionRegistry(default_http_extensions_dir())
     http_extensions.reload()
@@ -1200,30 +1206,28 @@ def compose_application_runtime(
     async def stop_self_capture() -> None:
         await require_self_application().set_enabled(False)
 
+    def osc_state() -> object:
+        value = current_settings()
+        if value is None:
+            if settings.canonical is None:
+                raise RuntimeError("Settings are not loaded")
+            return state_from_settings(settings.require_canonical())
+        self_capture = pipeline.self_capture
+        peer_owner = require_peer().owner
+        return state_from_settings(
+            value,
+            self_capture=bool(self_capture is not None and self_capture.snapshot.desired_active),
+            peer_capture=bool(peer_owner.snapshot().effective_enabled),
+            translation=bool(
+                managed_account is not None
+                and managed_account.translation.state_provider().translation_enabled
+            ),
+            captions=settings.overlay_enabled(),
+        )
+
     def require_vrc_mic_sync() -> OscControlIntegrationOwner:
         nonlocal vrc_mic_sync
         if vrc_mic_sync is None:
-
-            def osc_state() -> object:
-                value = current_settings()
-                if value is None:
-                    if settings.canonical is None:
-                        raise RuntimeError("Settings are not loaded")
-                    return state_from_settings(settings.require_canonical())
-                self_capture = pipeline.self_capture
-                peer_owner = require_peer().owner
-                return state_from_settings(
-                    value,
-                    self_capture=bool(
-                        self_capture is not None and self_capture.snapshot.desired_active
-                    ),
-                    peer_capture=bool(peer_owner.snapshot().effective_enabled),
-                    translation=bool(
-                        managed_account is not None
-                        and managed_account.translation.state_provider().translation_enabled
-                    ),
-                    captions=settings.overlay_enabled(),
-                )
 
             def language_state() -> tuple[str, str, str, str]:
                 value = current_settings()
@@ -1946,9 +1950,7 @@ def compose_application_runtime(
 
     photo_owner = PhotoApplicationOwner(
         resolve_route=resolve_photo_route,
-        enabled=lambda: (
-            settings.canonical is not None and settings.canonical.intent.photo.enabled
-        ),
+        enabled=lambda: settings.canonical is not None and settings.canonical.intent.photo.enabled,
         discard_translated=discard_translated_photo,
         target_language=lambda: (
             settings.canonical.intent.languages.source_language
@@ -1963,6 +1965,51 @@ def compose_application_runtime(
     async def sync_photo_policy() -> None:
         photo_owner.notify_policy_changed()
         await photo_owner.wait_policy_applied()
+
+    def steamvr_dashboard_state() -> DashboardControlState | None:
+        current = settings.canonical
+        if current is None:
+            return None
+        state = osc_state()
+        return DashboardControlState(
+            talk=state.self_capture,
+            translate=state.translation,
+            listen=state.peer_capture,
+            captions=state.captions,
+            peer_terms_accepted=application.state().peer_translation_eula_accepted is True,
+            locale=current.intent.ui.locale,
+            self_source=state.self_source_language,
+            self_target=state.self_target_language,
+            peer_source=state.peer_source_language,
+            peer_target=state.peer_target_language,
+            peer_auto=state.peer_source_auto,
+        )
+
+    async def steamvr_dashboard_dispatch(parameter: str, value: bool | int) -> bool:
+        result = await require_vrc_mic_sync().dispatch_local(parameter, value)
+        return bool(result.applied)
+
+    def steamvr_dashboard_diagnostic(stage: str, fields: dict) -> None:
+        values = " ".join(
+            f"{key}={value}"
+            for key, value in fields.items()
+            if isinstance(value, (str, int, float, bool)) or value is None
+        )
+        runtime_logging.emit_diagnostic(f"[SteamVR dashboard] {stage} {values}")
+
+    def steamvr_dashboard_thumbnail() -> Path | None:
+        icon = current_runtime_layout().package_resource("data", "icons", "icon.png")
+        return icon if icon.is_file() else None
+
+    steamvr_dashboard = SteamVrDashboardOwner(
+        state_provider=steamvr_dashboard_state,
+        dispatch=steamvr_dashboard_dispatch,
+        steamvr_running=steamvr_process_running,
+        thumbnail_path=steamvr_dashboard_thumbnail,
+        diagnostic=steamvr_dashboard_diagnostic,
+        translate=localized_text or (lambda locale, key: key),
+        enabled=localized_text is not None and sys.platform == "win32",
+    )
 
     def translation_runtime_enabled() -> bool:
         owner = pipeline.translation_runtime_configuration
@@ -2063,6 +2110,7 @@ def compose_application_runtime(
     def on_translation_runtime_state_changed() -> None:
         llm_connection_readiness.sync()
         require_vrc_mic_sync().publish_delta()
+        steamvr_dashboard.notify_state_changed()
         current_overlay = overlay
         if current_overlay is not None:
             current_overlay.notify_translation_runtime_state_changed()
@@ -2230,6 +2278,10 @@ def compose_application_runtime(
             raise RuntimeError("UI Event Bridge owner is unavailable")
         await output_runtime.wait_for_ui_event_bridge_started()
 
+    def publish_control_state() -> object:
+        steamvr_dashboard.notify_state_changed()
+        return require_vrc_mic_sync().publish_delta()
+
     startup_adapter = ApplicationStartupAdapter(
         settings=settings,
         settings_loader=lambda: settings.start().settings,
@@ -2253,6 +2305,7 @@ def compose_application_runtime(
         wait_for_event_bridge=wait_for_event_bridge,
         sync_clipboard=sync_clipboard,
         start_photo=photo_owner.start,
+        start_steamvr_dashboard=steamvr_dashboard.start,
     )
     startup = compose_application_startup(startup_adapter)
 
@@ -2432,7 +2485,7 @@ def compose_application_runtime(
             secret_store_factory=create_settings_secret_store,
         ),
         settings_results=settings_owner.results,
-        osc_state_publisher=lambda: require_vrc_mic_sync().publish_delta(),
+        osc_state_publisher=publish_control_state,
         runtime_control_authority=runtime_control_authority,
         runtime_control_activity=runtime_control_activity,
         photo_status_provider=photo_status,
@@ -2555,6 +2608,7 @@ def compose_application_runtime(
 
     def on_settings_committed(snapshot: AppSettingsVNext) -> None:
         photo_owner.notify_policy_changed()
+        steamvr_dashboard.notify_state_changed()
         control._publish_committed(snapshot)
 
     settings.observe_commits(on_settings_committed)
@@ -2571,6 +2625,12 @@ def compose_application_runtime(
                 owner_name="PhotoApplicationOwner",
                 callback_name="close",
                 callback=photo_owner.close,
+            ),
+            application_shutdown_callback(
+                phase=SHUTDOWN_PHASE_OWNER_DRAIN_CANCEL,
+                owner_name="SteamVrDashboardOwner",
+                callback_name="close",
+                callback=steamvr_dashboard.close,
             ),
             application_shutdown_callback(
                 phase=SHUTDOWN_PHASE_FREEZE_INGRESS,

@@ -20,7 +20,7 @@ from puripuly_heart.core.runtime_logging import (
 from puripuly_heart.domain.events import SelfTurnPresentation
 from puripuly_heart.ui.event_dispatch import UIEventBridge
 from puripuly_heart.ui.event_projection import HistoryProjection
-from puripuly_heart.ui.i18n import available_locales, get_locale, set_locale, t
+from puripuly_heart.ui.i18n import available_locales, get_locale, set_locale, t, t_for_locale
 
 logger = logging.getLogger(__name__)
 
@@ -359,6 +359,7 @@ def compose_headless_application(
             presentation=presentation,
             config_path=config_path,
             runtime_logging_sinks=runtime_logging_sinks,
+            localized_text=t_for_locale,
         )
         presentation.application = application
         application.register_application_shutdown_callbacks(

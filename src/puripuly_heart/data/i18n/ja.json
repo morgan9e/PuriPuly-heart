@@ -888,5 +888,13 @@
   "settings.presentation.account.signed_in": "ログイン中",
   "settings.presentation.account.signed_out": "ログアウト",
   "settings.presentation.desktop_position": "デスクトップオーバーレイの位置",
-  "settings.presentation.desktop_position.default": "デフォルトの位置"
+  "settings.presentation.desktop_position.default": "デフォルトの位置",
+  "steamvr_dashboard.on": "オン",
+  "steamvr_dashboard.off": "オフ",
+  "steamvr_dashboard.peer_terms_required": "LISTENを使うには、PuriPulyのデスクトップアプリで一度オンにして案内に同意してください。",
+  "steamvr_dashboard.back": "戻る",
+  "steamvr_dashboard.language.self_source": "自分の言語",
+  "steamvr_dashboard.language.self_target": "翻訳言語",
+  "steamvr_dashboard.language.peer_source": "相手の言語",
+  "steamvr_dashboard.language.peer_target": "表示言語"
 }

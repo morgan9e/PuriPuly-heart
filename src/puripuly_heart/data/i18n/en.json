@@ -888,5 +888,13 @@
   "settings.presentation.account.signed_in": "Signed in",
   "settings.presentation.account.signed_out": "Signed out",
   "settings.presentation.desktop_position": "Desktop overlay position",
-  "settings.presentation.desktop_position.default": "Default position"
+  "settings.presentation.desktop_position.default": "Default position",
+  "steamvr_dashboard.on": "ON",
+  "steamvr_dashboard.off": "OFF",
+  "steamvr_dashboard.peer_terms_required": "To use LISTEN, turn it on once in the PuriPuly desktop app and accept the notice.",
+  "steamvr_dashboard.back": "Back",
+  "steamvr_dashboard.language.self_source": "My language",
+  "steamvr_dashboard.language.self_target": "Translate to",
+  "steamvr_dashboard.language.peer_source": "Their language",
+  "steamvr_dashboard.language.peer_target": "Show in"
 }

@@ -888,5 +888,13 @@
   "settings.presentation.account.signed_in": "Вход выполнен",
   "settings.presentation.account.signed_out": "Выход выполнен",
   "settings.presentation.desktop_position": "Позиция оверлея на рабочем столе",
-  "settings.presentation.desktop_position.default": "Позиция по умолчанию"
+  "settings.presentation.desktop_position.default": "Позиция по умолчанию",
+  "steamvr_dashboard.on": "ВКЛ",
+  "steamvr_dashboard.off": "ВЫКЛ",
+  "steamvr_dashboard.peer_terms_required": "Чтобы использовать LISTEN, один раз включите его в приложении PuriPuly на компьютере и примите уведомление.",
+  "steamvr_dashboard.back": "Назад",
+  "steamvr_dashboard.language.self_source": "Мой язык",
+  "steamvr_dashboard.language.self_target": "Язык перевода",
+  "steamvr_dashboard.language.peer_source": "Язык собеседника",
+  "steamvr_dashboard.language.peer_target": "Показывать на"
 }
