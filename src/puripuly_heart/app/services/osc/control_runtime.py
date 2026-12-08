@@ -14,6 +14,7 @@ from puripuly_heart.app.ports.osc_control import (
     OscControlCodecError,
     OscControlMessage,
     decode_control_message,
+    validate_control_value,
 )
 from puripuly_heart.app.ports.oscquery import OscQueryServicePort
 from puripuly_heart.app.ports.ui_models import (
@@ -726,6 +727,11 @@ class OscControlIntegrationOwner:
             if self._publisher is not None:
                 self._publisher.close()
             await self._receiver_owner.close()
+
+    async def dispatch_local(self, parameter: str, value: bool | int) -> OscDispatchResult:
+        definition = OSC_PARAMETER_DEFINITIONS[parameter]
+        message = OscControlMessage(definition, validate_control_value(definition, value))
+        return await self.router.dispatch(message)
 
     def _application_command(
         self,

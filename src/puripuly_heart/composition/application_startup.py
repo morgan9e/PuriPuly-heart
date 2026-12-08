@@ -69,6 +69,7 @@ class ApplicationStartupAdapter:
     wait_for_event_bridge: Callable[[], Awaitable[None]]
     sync_clipboard: Callable[[], Awaitable[None]]
     start_photo: Callable[[], Awaitable[None]]
+    start_steamvr_dashboard: Callable[[], Awaitable[None]] | None = None
 
     async def prepare_startup_settings(self) -> ApplicationStartupState:
         loaded_settings = self.settings_loader()
@@ -136,6 +137,8 @@ class ApplicationStartupAdapter:
 
     async def launch_startup_runtime(self, state: ApplicationStartupState) -> None:
         await self.start_photo()
+        if self.start_steamvr_dashboard is not None:
+            await self.start_steamvr_dashboard()
         settings = state.settings
         launch_settings = self.settings.project(settings, authoritative=self.settings.authoritative)
         components = await self.pipeline_launcher.launch(

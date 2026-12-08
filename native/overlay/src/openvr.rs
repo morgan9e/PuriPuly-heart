@@ -9,6 +9,11 @@ use std::rc::Rc;
 #[cfg(all(windows, test))]
 #[path = "openvr_session_tests.rs"]
 mod session_tests;
+#[cfg(windows)]
+#[path = "openvr_dashboard.rs"]
+mod dashboard_overlay;
+#[cfg(windows)]
+pub use dashboard_overlay::{DashboardOverlayOptions, OpenVrDashboard};
 use thiserror::Error;
 #[cfg(windows)]
 use windows::core::Interface;
