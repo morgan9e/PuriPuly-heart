@@ -78,6 +78,9 @@ Name: "chinesetraditional"; MessagesFile: "installer\Languages\ChineseTraditiona
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "quicklaunchicon"; Description: "{cm:CreateQuickLaunchIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked; OnlyBelowVersion: 6.1; Check: not IsAdminInstallMode
 Name: "redownloadasr"; Description: "{cm:RedownloadAsrTask}"; GroupDescription: "{cm:AsrModelsGroup}"; Flags: unchecked
+#ifndef InstallerSmokeAppDataRoot
+Name: "steamvrautolaunch"; Description: "{cm:SteamVrAutoLaunchTask}"; GroupDescription: "{cm:SteamVrGroup}"; Flags: unchecked
+#endif
 
 [CustomMessages]
 english.LocalSttDownloadSize=AI models will be downloaded.%nInstallation requires %1 of disk space.
@@ -130,6 +133,16 @@ chinesesimplified.LocalSttRedownloadSize=重新下载 AI 模型。%n安装需要
 chinesetraditional.AsrModelsGroup=AI 模型
 chinesetraditional.RedownloadAsrTask=重新下載 AI 模型
 chinesetraditional.LocalSttRedownloadSize=重新下載 AI 模型。%n安裝需要 %1 的空間。
+english.SteamVrGroup=SteamVR
+english.SteamVrAutoLaunchTask=Start PuriPuly automatically when SteamVR starts
+korean.SteamVrGroup=SteamVR
+korean.SteamVrAutoLaunchTask=SteamVR이 시작될 때 PuriPuly 자동 실행
+japanese.SteamVrGroup=SteamVR
+japanese.SteamVrAutoLaunchTask=SteamVRの起動時にPuriPulyを自動で起動
+chinesesimplified.SteamVrGroup=SteamVR
+chinesesimplified.SteamVrAutoLaunchTask=SteamVR 启动时自动启动 PuriPuly
+chinesetraditional.SteamVrGroup=SteamVR
+chinesetraditional.SteamVrAutoLaunchTask=SteamVR 啟動時自動啟動 PuriPuly
 english.PrivacyPageTitle=Privacy Policy
 english.PrivacyInstruction=If you agree to the policy, we send minimal data anonymously.
 korean.PrivacyPageTitle=개인정보처리방침
@@ -546,11 +559,63 @@ begin
   end;
 end;
 
+procedure RegisterSteamVrApplication();
+#ifndef InstallerSmokeAppDataRoot
+var
+  AutoLaunch: String;
+  ResultCode: Integer;
+begin
+  if WizardIsTaskSelected('steamvrautolaunch') then begin
+    AutoLaunch := 'on';
+  end else begin
+    AutoLaunch := 'keep';
+  end;
+  ExecAsOriginalUser(
+    ExpandConstant('{app}\{#MyAppExeName}'),
+    '--headless steamvr-app register --auto-launch ' + AutoLaunch,
+    ExpandConstant('{app}'),
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ResultCode
+  );
+end;
+#else
+begin
+end;
+#endif
+
+procedure UnregisterSteamVrApplication();
+#ifndef InstallerSmokeAppDataRoot
+var
+  ResultCode: Integer;
+begin
+  Exec(
+    ExpandConstant('{app}\{#MyAppExeName}'),
+    '--headless steamvr-app unregister',
+    ExpandConstant('{app}'),
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ResultCode
+  );
+end;
+#else
+begin
+end;
+#endif
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then begin
     PersistTelemetryPreference();
     CompleteNativeLegacyCleanup();
+    RegisterSteamVrApplication();
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then begin
+    UnregisterSteamVrApplication();
   end;
 end;
 

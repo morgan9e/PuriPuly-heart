@@ -129,6 +129,23 @@ def build_parser() -> argparse.ArgumentParser:
         help=argparse.SUPPRESS,
     )
     local_asr_production_evidence.add_argument("--expected-gpu-name", required=True)
+    steamvr_app = sub.add_parser(
+        "steamvr-app",
+        help="Register PuriPuly as a SteamVR app that can start with SteamVR",
+    )
+    steamvr_app.add_argument("action", choices=("register", "unregister", "status"))
+    steamvr_app.add_argument(
+        "--auto-launch",
+        choices=("on", "off", "keep"),
+        default="keep",
+        help="Change whether SteamVR starts PuriPuly on startup (register only)",
+    )
+    steamvr_app.add_argument(
+        "--host-executable",
+        type=Path,
+        default=None,
+        help="PuriPulyHeart.exe to register (default: the running installed app)",
+    )
     cli = sub.add_parser("cli", help="Control a running GUI or headless application")
     cli.add_argument("cli_args", nargs=argparse.REMAINDER)
     run_headless = sub.add_parser("run-headless", help="Run the GUI-free application host")
@@ -423,6 +440,48 @@ def _run_installer_telemetry_preference(path: Path, action: str) -> int:
     return 23
 
 
+def _run_steamvr_app(action: str, *, auto_launch: str, host_executable: Path | None) -> int:
+    from puripuly_heart.core.overlay import steamvr_app
+    from puripuly_heart.runtime_layout import current_runtime_layout
+
+    layout = current_runtime_layout()
+    manifest_path = steamvr_app.default_manifest_path(layout.user_data_root)
+    if host_executable is None:
+        if layout.host_kind != "native":
+            print("steamvr-app needs --host-executable when run from source", file=sys.stderr)
+            return 2
+        host_executable = layout.host_executable
+    host_executable = host_executable.resolve()
+    dll_path = host_executable.with_name(steamvr_app.OPENVR_RUNTIME_DLL_NAME)
+
+    def session():
+        return steamvr_app.openvr_utility_session(dll_path)
+
+    if action == "register":
+        if not host_executable.is_file():
+            print(f"host executable not found: {host_executable}", file=sys.stderr)
+            return 2
+        icon = host_executable.parent / steamvr_app.APP_ICON_RELATIVE_PATH
+        result = steamvr_app.register_steamvr_app(
+            host_executable=host_executable,
+            manifest_path=manifest_path,
+            image_path=icon if icon.is_file() else None,
+            auto_launch=auto_launch,
+            session=session,
+        )
+    elif action == "unregister":
+        result = steamvr_app.unregister_steamvr_app(manifest_path=manifest_path, session=session)
+    else:
+        result = steamvr_app.steamvr_app_status(manifest_path=manifest_path, session=session)
+    with contextlib.suppress(OSError):
+        print(result.to_json())
+    if result.status in {"registered", "unregistered", "not_registered"}:
+        return 0
+    if result.status == "steamvr_not_installed":
+        return 3
+    return 4
+
+
 def main(argv: list[str] | None = None) -> int:
     cli_argv = sys.argv[1:] if argv is None else argv
     if cli_argv and cli_argv[0] == "cli":
@@ -444,6 +503,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "installer-telemetry-preference":
         settings_config_path, _ = _settings_config_path(args)
         return _run_installer_telemetry_preference(settings_config_path, args.action)
+    if args.command == "steamvr-app":
+        return _run_steamvr_app(
+            args.action,
+            auto_launch=args.auto_launch,
+            host_executable=args.host_executable,
+        )
 
     settings_config_path, explicit_settings_config = _settings_config_path(args)
     debug_ui_preview = bool(getattr(args, "debug_ui_preview", False))
