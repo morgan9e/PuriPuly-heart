@@ -6217,6 +6217,38 @@ def test_on_vrc_mic_click_toggles_immediately_without_modal(
     assert modal_calls == []
 
 
+def test_translation_context_modal_selection_updates_card_and_settings(
+    monkeypatch: pytest.MonkeyPatch, settings_events
+) -> None:
+    settings = _vnext()
+    changed: list[AppSettingsVNext] = []
+    view, _ = _make_settings_view(monkeypatch, settings_events)
+    settings_events.load(view, settings, config_path=Path("settings.json"))
+    settings_events.on_change = lambda incoming: changed.append(incoming)
+    attach_dummy_page(monkeypatch, view)
+    opened: list[tuple[list[str], str]] = []
+
+    class DummyModal:
+        def __init__(self, _page, _title, options, on_select, **_kwargs) -> None:
+            self.options = options
+            self.on_select = on_select
+
+        def open(self, current: str) -> None:
+            opened.append(([option.value for option in self.options], current))
+            self.on_select("more")
+
+    monkeypatch.setattr(settings_view, "SettingsModal", DummyModal)
+    monkeypatch.setattr(type(view._translation_context_text), "update", lambda self: None)
+
+    assert view._translation_context_text.content.value == t("settings.translation_context.normal")
+    view._on_translation_context_click(None)
+
+    assert opened == [(["off", "normal", "more"], "normal")]
+    assert view._translation_context_text.content.value == t("settings.translation_context.more")
+    assert len(changed) == 1
+    assert changed[0].intent.integrated_context.level == "more"
+
+
 def test_on_vrc_mic_selected_without_settings_returns_early(
     monkeypatch: pytest.MonkeyPatch, settings_events
 ) -> None:

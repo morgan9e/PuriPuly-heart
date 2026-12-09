@@ -10,6 +10,7 @@ from puripuly_heart.core.orchestrator.configuration import (
     TranslationRuntimeConfigChange,
     TranslationRuntimeConfigurationPort,
 )
+from puripuly_heart.core.translation_context_level import translation_context_limits
 
 
 def build_translation_runtime_config(
@@ -22,6 +23,7 @@ def build_translation_runtime_config(
     integrated_context_enabled: bool | None = None,
 ) -> TranslationRuntimeConfig:
     value = current or TranslationRuntimeConfig()
+    context_time_window_s, context_max_entries = translation_context_limits(settings.context_level)
     return replace(
         value,
         source_language=settings.source_language,
@@ -53,6 +55,8 @@ def build_translation_runtime_config(
             if integrated_context_enabled is None
             else integrated_context_enabled
         ),
+        integrated_context_time_window_s=context_time_window_s,
+        integrated_context_max_entries=context_max_entries,
         hangover_s=(settings.hangover_s),
         peer_hangover_s=settings.peer_hangover_s,
         low_latency_mode=settings.low_latency_mode,

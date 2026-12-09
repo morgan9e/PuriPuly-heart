@@ -22,6 +22,10 @@ from puripuly_heart.core.chatbox_format import (
     DEFAULT_CHATBOX_SOURCE_FORMAT,
 )
 from puripuly_heart.core.messages import TransactionResult
+from puripuly_heart.core.translation_context_level import (
+    DEFAULT_TRANSLATION_CONTEXT_LEVEL,
+    TranslationContextLevel,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,6 +160,7 @@ class GeneralSettingsSnapshot:
     photo_delete_translated: bool = False
     chatbox_source_format: str = DEFAULT_CHATBOX_SOURCE_FORMAT
     chatbox_custom_format: str = DEFAULT_CHATBOX_CUSTOM_FORMAT
+    translation_context_level: TranslationContextLevel = DEFAULT_TRANSLATION_CONTEXT_LEVEL
 
 
 @dataclass(frozen=True, slots=True)
@@ -254,6 +259,11 @@ class ChatboxSourceSettingsIntent:
 class ChatboxSourceFormatSettingsIntent:
     format: str
     custom_format: str
+
+
+@dataclass(frozen=True, slots=True)
+class TranslationContextSettingsIntent:
+    level: TranslationContextLevel
 
 
 @dataclass(frozen=True, slots=True)
@@ -357,6 +367,7 @@ ImmediateSettingsIntent: TypeAlias = (
     | VrcMicInterceptSettingsIntent
     | ChatboxSourceSettingsIntent
     | ChatboxSourceFormatSettingsIntent
+    | TranslationContextSettingsIntent
     | ActivationNoticeSettingsIntent
     | ClipboardSettingsIntent
     | PhotoEnabledSettingsIntent
@@ -583,6 +594,7 @@ __all__ = [
     "SttGpuDeviceEdit",
     "SystemPromptEdit",
     "TelemetrySettingsIntent",
+    "TranslationContextSettingsIntent",
     "TranslationSelectionSnapshot",
     "TranslationSelectionEdit",
     "TranslationHttpExtensionEdit",

@@ -108,6 +108,7 @@ def project_translation_runtime_settings_from_vnext(
             model=llm_config.primary.model,
         ),
         concurrency_limit=settings.intent.translation.concurrency_limit,
+        context_level=settings.intent.integrated_context.level,
         chatbox_include_source=settings.intent.osc.chatbox_include_source,
         chatbox_source_format=settings.intent.osc.chatbox_source_format,
         hangover_s=(

@@ -31,6 +31,11 @@ from puripuly_heart.core.chatbox_format import (
     normalize_chatbox_source_format,
 )
 from puripuly_heart.core.language import SUPPORTED_LANGUAGES
+from puripuly_heart.core.translation_context_level import (
+    DEFAULT_TRANSLATION_CONTEXT_LEVEL,
+    TranslationContextLevel,
+    normalize_translation_context_level,
+)
 from puripuly_heart.core.translation_policy import (
     FIXED_TRANSLATION_POLICY,
     TranslationRuntimePolicy,
@@ -807,6 +812,10 @@ class ClipboardIntent:
 @dataclass(frozen=True, slots=True)
 class IntegratedContextIntent:
     enabled: bool = True
+    level: TranslationContextLevel = DEFAULT_TRANSLATION_CONTEXT_LEVEL
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "level", normalize_translation_context_level(self.level))
 
 
 @dataclass(frozen=True, slots=True)
