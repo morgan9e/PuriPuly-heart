@@ -161,6 +161,7 @@ class GeneralSettingsSnapshot:
     chatbox_source_format: str = DEFAULT_CHATBOX_SOURCE_FORMAT
     chatbox_custom_format: str = DEFAULT_CHATBOX_CUSTOM_FORMAT
     translation_context_level: TranslationContextLevel = DEFAULT_TRANSLATION_CONTEXT_LEVEL
+    chatbox_retention_s: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -267,6 +268,11 @@ class TranslationContextSettingsIntent:
 
 
 @dataclass(frozen=True, slots=True)
+class ChatboxRetentionSettingsIntent:
+    seconds: int
+
+
+@dataclass(frozen=True, slots=True)
 class ActivationNoticeSettingsIntent:
     enabled: bool
 
@@ -368,6 +374,7 @@ ImmediateSettingsIntent: TypeAlias = (
     | ChatboxSourceSettingsIntent
     | ChatboxSourceFormatSettingsIntent
     | TranslationContextSettingsIntent
+    | ChatboxRetentionSettingsIntent
     | ActivationNoticeSettingsIntent
     | ClipboardSettingsIntent
     | PhotoEnabledSettingsIntent
@@ -537,6 +544,7 @@ __all__ = [
     "AudioInputSettingsIntent",
     "AudioSettingsChange",
     "AudioSettingsIntent",
+    "ChatboxRetentionSettingsIntent",
     "ChatboxSourceFormatSettingsIntent",
     "ChatboxSourceSettingsIntent",
     "CloudFreeTierProvidersEdit",
