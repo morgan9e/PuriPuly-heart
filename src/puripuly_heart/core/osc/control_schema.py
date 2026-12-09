@@ -104,6 +104,9 @@ TRANSLATION_MODEL_IDS: Final[Mapping[int, str]] = MappingProxyType(
         14: "gpt_6_luna",
         15: "managed_gemma_26b",
         16: "index_translate_35b",
+        17: "claude_sonnet_55",
+        18: "gpt_62_sol",
+        19: "kimi_k3",
     }
 )
 

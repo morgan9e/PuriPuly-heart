@@ -14,6 +14,9 @@ OPENROUTER_MODEL_GEMMA_4_31B_IT = "google/gemma-4-31b-it"
 OPENROUTER_MODEL_QWEN_35_FLASH_02_23 = "qwen/qwen3.5-flash-02-23"
 OPENROUTER_MODEL_DEEPSEEK_V4_FLASH_41 = "deepseek/deepseek-v4.1-flash-1017"
 OPENROUTER_MODEL_GPT_6_LUNA = "openai/gpt-6-luna"
+OPENROUTER_MODEL_CLAUDE_SONNET_55 = "anthropic/claude-sonnet-5.5"
+OPENROUTER_MODEL_GPT_62_SOL = "openai/gpt-6.2-sol"
+OPENROUTER_MODEL_KIMI_K3 = "moonshotai/kimi-k3"
 
 OPENROUTER_SELECTION_ALIAS_GEMMA4_MANAGED = "gemma4_managed"
 OPENROUTER_SELECTION_ALIAS_GEMMA4_BYOK = "gemma4_byok"
@@ -26,6 +29,9 @@ OPENROUTER_SELECTION_ALIAS_QWEN35_FLASH_BYOK = "qwen35_flash_byok"
 OPENROUTER_SELECTION_ALIAS_DEEPSEEK_V4_FLASH_41_MANAGED = "deepseek_v4_flash_41_managed"
 OPENROUTER_SELECTION_ALIAS_DEEPSEEK_V4_FLASH_41_BYOK = "deepseek_v4_flash_41_byok"
 OPENROUTER_SELECTION_ALIAS_GPT_6_LUNA_BYOK = "gpt_6_luna_byok"
+OPENROUTER_SELECTION_ALIAS_CLAUDE_SONNET_55_BYOK = "claude_sonnet_55_byok"
+OPENROUTER_SELECTION_ALIAS_GPT_62_SOL_BYOK = "gpt_62_sol_byok"
+OPENROUTER_SELECTION_ALIAS_KIMI_K3_BYOK = "kimi_k3_byok"
 
 LEGACY_OPENROUTER_SELECTION_ALIAS_NONE_GEMMA_4_26B_A4B_IT = (
     "openrouter:none:google/gemma-4-26b-a4b-it"
@@ -52,6 +58,46 @@ class LLMSelectionProfile:
     openrouter_model: str | None = None
     openrouter_models: tuple[str, ...] = ()
     openrouter_source: str = OPENROUTER_CREDENTIAL_SOURCE_NONE
+
+
+@dataclass(frozen=True, slots=True)
+class OpenRouterTranslationPreset:
+    translation_model: str
+    openrouter_model: str
+    selection_alias: str
+    reasoning_effort: str = "none"
+
+
+OPENROUTER_TRANSLATION_PRESETS: tuple[OpenRouterTranslationPreset, ...] = (
+    OpenRouterTranslationPreset(
+        "claude_sonnet_55",
+        OPENROUTER_MODEL_CLAUDE_SONNET_55,
+        OPENROUTER_SELECTION_ALIAS_CLAUDE_SONNET_55_BYOK,
+        reasoning_effort="minimal",
+    ),
+    OpenRouterTranslationPreset(
+        "gpt_62_sol",
+        OPENROUTER_MODEL_GPT_62_SOL,
+        OPENROUTER_SELECTION_ALIAS_GPT_62_SOL_BYOK,
+        reasoning_effort="minimal",
+    ),
+    OpenRouterTranslationPreset(
+        "kimi_k3",
+        OPENROUTER_MODEL_KIMI_K3,
+        OPENROUTER_SELECTION_ALIAS_KIMI_K3_BYOK,
+    ),
+)
+OPENROUTER_PRESET_BY_TRANSLATION_MODEL: dict[str, OpenRouterTranslationPreset] = {
+    preset.translation_model: preset for preset in OPENROUTER_TRANSLATION_PRESETS
+}
+OPENROUTER_PRESET_BY_OPENROUTER_MODEL: dict[str, OpenRouterTranslationPreset] = {
+    preset.openrouter_model: preset for preset in OPENROUTER_TRANSLATION_PRESETS
+}
+
+
+def openrouter_reasoning_effort(model: str) -> str:
+    preset = OPENROUTER_PRESET_BY_OPENROUTER_MODEL.get(model)
+    return preset.reasoning_effort if preset is not None else "none"
 
 
 PROFILE_BY_ALIAS: dict[str, LLMSelectionProfile] = {
@@ -105,6 +151,15 @@ PROFILE_BY_ALIAS: dict[str, LLMSelectionProfile] = {
         openrouter_model=OPENROUTER_MODEL_GPT_6_LUNA,
         openrouter_source=OPENROUTER_CREDENTIAL_SOURCE_BYOK,
     ),
+    **{
+        preset.selection_alias: LLMSelectionProfile(
+            alias=preset.selection_alias,
+            provider=LLM_PROVIDER_OPENROUTER,
+            openrouter_model=preset.openrouter_model,
+            openrouter_source=OPENROUTER_CREDENTIAL_SOURCE_BYOK,
+        )
+        for preset in OPENROUTER_TRANSLATION_PRESETS
+    },
 }
 
 
@@ -160,6 +215,7 @@ OPENROUTER_MAIN_SELECTION_ALIASES: tuple[str, ...] = (
     OPENROUTER_SELECTION_ALIAS_QWEN35_FLASH_BYOK,
     OPENROUTER_SELECTION_ALIAS_DEEPSEEK_V4_FLASH_41_BYOK,
     OPENROUTER_SELECTION_ALIAS_GPT_6_LUNA_BYOK,
+    *(preset.selection_alias for preset in OPENROUTER_TRANSLATION_PRESETS),
 )
 
 
@@ -214,6 +270,9 @@ def openrouter_alias_for_fields(
             if source == OPENROUTER_CREDENTIAL_SOURCE_BYOK
             else None
         )
+    preset = OPENROUTER_PRESET_BY_OPENROUTER_MODEL.get(model)
+    if preset is not None:
+        return preset.selection_alias if source == OPENROUTER_CREDENTIAL_SOURCE_BYOK else None
     return None
 
 

@@ -142,7 +142,10 @@
       "deepseek_v4_flash_41_managed",
       "qwen35_flash_byok",
       "deepseek_v4_flash_41_byok",
-      "gpt_6_luna_byok"
+      "gpt_6_luna_byok",
+      "claude_sonnet_55_byok",
+      "gpt_62_sol_byok",
+      "kimi_k3_byok"
     ],
     "legacy_selection_aliases": [
       "gemma4_managed",
