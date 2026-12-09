@@ -138,6 +138,7 @@ ORDER24_UI_PROMPT_CLIPBOARD_STATE_SETTINGS_PATHS: Final[tuple[str, ...]] = (
     "state.peer_translation.eula_accepted",
     "state.integrated_context.bootstrapped",
     "intent.clipboard.auto_translate_enabled",
+    "intent.integrated_context.level",
     "state.github_star_prompt.clicked",
     "state.github_star_prompt.last_shown_at",
     "state.github_star_prompt.show_count",

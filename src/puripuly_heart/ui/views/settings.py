@@ -80,6 +80,7 @@ from puripuly_heart.app.ports.settings_view import (
     SonioxSpeakerDiarizationEdit,
     SttGpuDeviceEdit,
     SystemPromptEdit,
+    TranslationContextSettingsIntent,
     TranslationHttpExtensionEdit,
     TranslationSelectionEdit,
     TranslationSelectionSnapshot,
@@ -153,6 +154,11 @@ from puripuly_heart.core.language import get_stt_compatibility_warning
 from puripuly_heart.core.stt.custom import (
     CustomSTTConfigurationError,
     normalize_custom_stt_extra,
+)
+from puripuly_heart.core.translation_context_level import (
+    DEFAULT_TRANSLATION_CONTEXT_LEVEL,
+    TRANSLATION_CONTEXT_LEVELS,
+    normalize_translation_context_level,
 )
 from puripuly_heart.ui import motion
 from puripuly_heart.ui.components.managed_trial_usage_bar import ManagedTrialUsageBar
@@ -944,6 +950,7 @@ class SettingsView(ft.Column):
             self._llm_text,
             self._ui_text,
             self._chatbox_source_text,
+            self._translation_context_text,
             self._osc_connection_text,
             self._clipboard_auto_translate_text,
             self._activation_notice_button,
@@ -1629,6 +1636,21 @@ class SettingsView(ft.Column):
             value=self._telemetry_enabled_text,
         )
 
+        self._translation_context_text = self._build_clickable_text(
+            t(f"settings.translation_context.{DEFAULT_TRANSLATION_CONTEXT_LEVEL}"),
+            self._on_translation_context_click,
+        )
+        self._translation_context_title = ft.Text(
+            t("settings.translation_context.title"),
+            size=24,
+            weight=ft.FontWeight.BOLD,
+            color=COLOR_SECONDARY,
+        )
+        self._translation_context_card = self._wrap_unit_card(
+            title=self._translation_context_title,
+            value=self._translation_context_text,
+        )
+
         self._activation_notice_title = ft.Text(
             t("settings.activation_notice.title"),
             size=24,
@@ -1830,7 +1852,7 @@ class SettingsView(ft.Column):
                 vrchat_mic_intercept=vrc_mic_card,
                 telemetry_enabled=self._telemetry_enabled_card,
                 activation_notice=self._activation_notice_card,
-                activation_notice_middle=self._wrap_empty_unit_card(),
+                activation_notice_middle=self._translation_context_card,
                 activation_notice_trailing=self._wrap_empty_unit_card(),
             ),
             placeholder_factory=lambda: self._vrchat_osc_card,
@@ -3410,6 +3432,18 @@ class SettingsView(ft.Column):
             self._telemetry_enabled_display_label(settings),
         )
 
+    def _sync_translation_context_card(self) -> None:
+        settings = self._general_snapshot
+        level = (
+            settings.translation_context_level
+            if settings is not None
+            else DEFAULT_TRANSLATION_CONTEXT_LEVEL
+        )
+        self._set_unit_card_value_text(
+            self._translation_context_text,
+            t(f"settings.translation_context.{level}"),
+        )
+
     def _sync_activation_notice_card(self) -> None:
         settings = self._general_snapshot
         enabled = settings.activation_notice_enabled if settings is not None else True
@@ -4126,6 +4160,7 @@ class SettingsView(ft.Column):
             else "settings.clipboard_auto_translate.off"
         )
         self._sync_telemetry_enabled_card(general)
+        self._sync_translation_context_card()
         self._sync_activation_notice_card()
         self._sync_photo_setting_cards()
         # Prompt
@@ -7156,6 +7191,42 @@ class SettingsView(ft.Column):
                 self._chatbox_source_text, snapshot.chatbox_include_source, bounce=False
             )
 
+    def _on_translation_context_click(self, e) -> None:
+        _ = e
+        if not is_control_mounted(self) or self._general_snapshot is None:
+            return
+        options = [
+            OptionItem(
+                value=level,
+                label=t(f"settings.translation_context.{level}"),
+                description=t(f"settings.translation_context.{level}_desc"),
+            )
+            for level in TRANSLATION_CONTEXT_LEVELS
+        ]
+        modal = SettingsModal(
+            self.page,
+            t("settings.translation_context.title"),
+            options,
+            self._on_translation_context_selected,
+            show_description=True,
+        )
+        modal.open(self._general_snapshot.translation_context_level)
+
+    def _on_translation_context_selected(self, value: str) -> None:
+        if self._general_snapshot is None:
+            return
+        level = normalize_translation_context_level(value)
+        if self._general_snapshot.translation_context_level == level:
+            return
+        self._emit_runtime_basic(f"[Settings] Translation context changed: {level}")
+        self._general_snapshot = replace(
+            self._general_snapshot,
+            translation_context_level=level,
+        )
+        self._sync_translation_context_card()
+        _update_control_if_mounted(self._translation_context_text)
+        self._emit_settings_changed(TranslationContextSettingsIntent(level))
+
     def _on_osc_connection_click(self, e) -> None:
         _ = e
         if self._general_snapshot is None or not is_control_mounted(self):
@@ -7453,6 +7524,8 @@ class SettingsView(ft.Column):
         self._photo_delete_title.value = t("settings.photo.delete_translated.title")
         self._telemetry_enabled_title.value = t("settings.telemetry.title")
         self._activation_notice_title.value = t("settings.activation_notice.title")
+        self._translation_context_title.value = t("settings.translation_context.title")
+        self._sync_translation_context_card()
         self._sync_activation_notice_card()
         self._peer_provider_title.value = t("settings.section.peer_stt")
         self._gpu_device_title.value = t("settings.gpu_device.asr")
