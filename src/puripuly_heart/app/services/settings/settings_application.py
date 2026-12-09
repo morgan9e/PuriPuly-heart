@@ -71,6 +71,7 @@ from puripuly_heart.app.ports.settings_view import (
     SonioxSpeakerDiarizationEdit,
     SttGpuDeviceEdit,
     SystemPromptEdit,
+    TranslationContextSettingsIntent,
     TranslationHttpExtensionEdit,
     TranslationSelectionEdit,
     TranslationSelectionSnapshot,
@@ -365,6 +366,7 @@ def general_settings_snapshot(settings: object) -> GeneralSettingsSnapshot:
         japanese_furigana=intent.readings.japanese_furigana,
         korean_romanization=intent.readings.korean_romanization,
         mandarin_pinyin=intent.readings.mandarin_pinyin,
+        translation_context_level=intent.integrated_context.level,
     )
 
 
@@ -624,6 +626,11 @@ def materialize_immediate_settings_intent(
                 chatbox_source_format=intent.format,
                 chatbox_custom_format=intent.custom_format,
             ),
+        )
+    elif isinstance(intent, TranslationContextSettingsIntent):
+        updated = _with_intent(
+            updated,
+            integrated_context=replace(updated.intent.integrated_context, level=intent.level),
         )
     elif isinstance(intent, ActivationNoticeSettingsIntent):
         updated = _with_intent(

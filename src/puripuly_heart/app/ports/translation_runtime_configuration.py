@@ -2,6 +2,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from puripuly_heart.core.translation_context_level import (
+    DEFAULT_TRANSLATION_CONTEXT_LEVEL,
+    TranslationContextLevel,
+)
+
 
 @dataclass(frozen=True, slots=True)
 class TranslationRuntimeSettingsValues:
@@ -22,3 +27,4 @@ class TranslationRuntimeSettingsValues:
     low_latency_spec_retry_max: int
     concurrency_limit: int
     self_direct_voice: bool = False
+    context_level: TranslationContextLevel = DEFAULT_TRANSLATION_CONTEXT_LEVEL
