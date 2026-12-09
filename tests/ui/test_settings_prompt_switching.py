@@ -355,8 +355,19 @@ def test_settings_view_llm_modal_lists_logical_translation_models_once(
     for option in options:
         if option.section and option.section not in sections:
             sections.append(option.section)
+    openrouter_section = t("settings.translation_model.section.openrouter")
+    assert [option.value for option in options if option.section == openrouter_section] == [
+        "claude_sonnet_55",
+        "gpt_62_sol",
+        "kimi_k3",
+    ]
+    assert managed["claude_sonnet_55"].label == t("provider.claude_sonnet_55")
+    assert managed["claude_sonnet_55"].description == t(
+        "settings.translation_model.claude_sonnet_55.description"
+    )
     assert sections == [
         t("settings.translation_model.section.recommended_cloud"),
+        openrouter_section,
         t("settings.translation_model.section.local"),
         t("settings.translation_model.section.user_settings"),
         t("settings.translation_model.section.others"),

@@ -19,6 +19,9 @@ from puripuly_heart.config.llm_profiles import (
     OPENROUTER_MODEL_GEMMA_4_31B_IT,
     OPENROUTER_MODEL_GPT_6_LUNA,
     OPENROUTER_MODEL_QWEN_35_FLASH_02_23,
+    OPENROUTER_PRESET_BY_OPENROUTER_MODEL,
+    OPENROUTER_PRESET_BY_TRANSLATION_MODEL,
+    OPENROUTER_TRANSLATION_PRESETS,
     get_openrouter_llm_profile,
     normalize_legacy_openrouter_model,
     openrouter_alias_for_fields,
@@ -60,6 +63,9 @@ TRANSLATION_MODEL_INDEX_TRANSLATE_35B: Final = "index_translate_35b"
 TRANSLATION_MODEL_GEMMA4_26B_31B: Final = "gemma4_26b_31b"
 TRANSLATION_MODEL_DEEPSEEK_V4_FLASH_41: Final = "deepseek_v4_flash_41"
 TRANSLATION_MODEL_GPT_6_LUNA: Final = "gpt_6_luna"
+TRANSLATION_MODEL_CLAUDE_SONNET_55: Final = "claude_sonnet_55"
+TRANSLATION_MODEL_GPT_62_SOL: Final = "gpt_62_sol"
+TRANSLATION_MODEL_KIMI_K3: Final = "kimi_k3"
 TRANSLATION_MODEL_QWEN_38_FLASH: Final = "qwen38_flash"
 TRANSLATION_MODEL_OPENROUTER_QWEN_35_FLASH: Final = "openrouter_qwen35_flash"
 TRANSLATION_MODEL_MANAGED_GEMMA: Final = "managed_gemma"
@@ -76,6 +82,9 @@ TranslationModelName: TypeAlias = Literal[
     "gemma4_26b_31b",
     "deepseek_v4_flash_41",
     "gpt_6_luna",
+    "claude_sonnet_55",
+    "gpt_62_sol",
+    "kimi_k3",
     "qwen38_flash",
     "openrouter_qwen35_flash",
     "managed_gemma",
@@ -88,6 +97,9 @@ TRANSLATION_MODELS: Final[tuple[TranslationModelName, ...]] = (
     TRANSLATION_MODEL_GEMMA4_26B_31B,
     TRANSLATION_MODEL_DEEPSEEK_V4_FLASH_41,
     TRANSLATION_MODEL_GPT_6_LUNA,
+    TRANSLATION_MODEL_CLAUDE_SONNET_55,
+    TRANSLATION_MODEL_GPT_62_SOL,
+    TRANSLATION_MODEL_KIMI_K3,
     TRANSLATION_MODEL_QWEN_38_FLASH,
     TRANSLATION_MODEL_OPENROUTER_QWEN_35_FLASH,
     TRANSLATION_MODEL_MANAGED_GEMMA,
@@ -156,6 +168,12 @@ TRANSLATION_CONNECTIONS_BY_MODEL: Final[
             TRANSLATION_CONNECTION_OFFICIAL_BYOK,
         ),
         TRANSLATION_MODEL_QWEN_38_FLASH: (TRANSLATION_CONNECTION_OFFICIAL_BYOK,),
+        **{
+            cast(TranslationModelName, preset.translation_model): (
+                TRANSLATION_CONNECTION_OPENROUTER,
+            )
+            for preset in OPENROUTER_TRANSLATION_PRESETS
+        },
         TRANSLATION_MODEL_OPENROUTER_QWEN_35_FLASH: (
             TRANSLATION_CONNECTION_MANAGED,
             TRANSLATION_CONNECTION_OPENROUTER,
@@ -321,6 +339,7 @@ _OPENROUTER_MODELS: Final[tuple[str, ...]] = (
     OPENROUTER_MODEL_QWEN_35_FLASH_02_23,
     OPENROUTER_MODEL_DEEPSEEK_V4_FLASH_41,
     OPENROUTER_MODEL_GPT_6_LUNA,
+    *(preset.openrouter_model for preset in OPENROUTER_TRANSLATION_PRESETS),
 )
 _OPENROUTER_ROUTING_MODES: Final[tuple[str, ...]] = ("latency",)
 _OPENROUTER_PROVIDER_ROUTINGS: Final[tuple[str, ...]] = (
@@ -1108,6 +1127,13 @@ def derive_translation_runtime_intent_from_compatibility(
                 connection=TRANSLATION_CONNECTION_OPENROUTER,
                 concurrency_limit=concurrency,
             )
+        preset = OPENROUTER_PRESET_BY_OPENROUTER_MODEL.get(openrouter_model_value)
+        if preset is not None:
+            return TranslationRuntimeIntent(
+                model=cast(TranslationModelName, preset.translation_model),
+                connection=TRANSLATION_CONNECTION_OPENROUTER,
+                concurrency_limit=concurrency,
+            )
         return TranslationRuntimeIntent(
             model=TRANSLATION_MODEL_DEEPSEEK_V4_FLASH_41,
             connection=TRANSLATION_CONNECTION_OPENROUTER,
@@ -1568,6 +1594,16 @@ def _resolve_translation_target(
             )
         return _resolved_openrouter_target(
             model=OPENROUTER_MODEL_GPT_6_LUNA,
+            source=OPENROUTER_SOURCE_BYOK,
+            openrouter=openrouter,
+            provider_routing="default",
+            managed_credential_kind=OPENROUTER_MANAGED_CREDENTIAL_STANDARD,
+        )
+
+    preset = OPENROUTER_PRESET_BY_TRANSLATION_MODEL.get(translation.model)
+    if preset is not None:
+        return _resolved_openrouter_target(
+            model=preset.openrouter_model,
             source=OPENROUTER_SOURCE_BYOK,
             openrouter=openrouter,
             provider_routing="default",

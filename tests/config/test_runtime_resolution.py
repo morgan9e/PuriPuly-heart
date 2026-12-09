@@ -752,6 +752,41 @@ def test_luna_canonical_product_resolves_independently_of_legacy_alias(
         assert config.credential.source == "secret_store"
 
 
+@pytest.mark.parametrize(
+    ("model", "openrouter_model", "alias"),
+    [
+        ("claude_sonnet_55", "anthropic/claude-sonnet-5.5", "claude_sonnet_55_byok"),
+        ("gpt_62_sol", "openai/gpt-6.2-sol", "gpt_62_sol_byok"),
+        ("kimi_k3", "moonshotai/kimi-k3", "kimi_k3_byok"),
+    ],
+)
+def test_openrouter_presets_resolve_to_byok_openrouter_and_roundtrip(
+    model: str, openrouter_model: str, alias: str
+) -> None:
+    runtime_resolution = _runtime_resolution_module()
+    assert model in runtime_resolution.TRANSLATION_MODELS
+    assert runtime_resolution.TRANSLATION_CONNECTIONS_BY_MODEL[model] == ("openrouter",)
+
+    config = runtime_resolution.resolve_llm_config(
+        _runtime_input(runtime_resolution, model=model, connection="openrouter")
+    )
+    assert (config.provider, config.model) == ("openrouter", openrouter_model)
+    assert config.credential.source == "secret_store"
+    assert config.credential.reference == "openrouter:byok"
+
+    router = runtime_resolution.normalize_openrouter_runtime_intent(
+        provider_llm="openrouter",
+        selection_alias=alias,
+    )
+    assert (router.model, router.selected_source) == (openrouter_model, "byok")
+    derived = runtime_resolution.derive_translation_runtime_intent_from_compatibility(
+        provider_llm="openrouter",
+        openrouter_model=openrouter_model,
+        openrouter_selected_source="byok",
+    )
+    assert (derived.model, derived.connection) == (model, "openrouter")
+
+
 def test_standard_managed_resolves_standard_managed_credential_reference() -> None:
     runtime_resolution = _runtime_resolution_module()
     resolved = _resolved_module()

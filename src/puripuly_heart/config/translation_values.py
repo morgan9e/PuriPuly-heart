@@ -8,6 +8,9 @@ class TranslationModel(str, Enum):
     GEMMA4_26B_31B = "gemma4_26b_31b"
     DEEPSEEK_V4_FLASH_41 = "deepseek_v4_flash_41"
     GPT_6_LUNA = "gpt_6_luna"
+    CLAUDE_SONNET_55 = "claude_sonnet_55"
+    GPT_62_SOL = "gpt_62_sol"
+    KIMI_K3 = "kimi_k3"
     QWEN_38_FLASH = "qwen38_flash"
     MANAGED_GEMMA = "managed_gemma"
     MANAGED_GEMMA_26B = "managed_gemma_26b"
@@ -54,6 +57,9 @@ TRANSLATION_CONNECTIONS_BY_MODEL: dict[
         TranslationConnection.OPENROUTER,
         TranslationConnection.OFFICIAL_BYOK,
     ),
+    TranslationModel.CLAUDE_SONNET_55: (TranslationConnection.OPENROUTER,),
+    TranslationModel.GPT_62_SOL: (TranslationConnection.OPENROUTER,),
+    TranslationModel.KIMI_K3: (TranslationConnection.OPENROUTER,),
     TranslationModel.MANAGED_GEMMA: (
         TranslationConnection.CPU,
         TranslationConnection.GPU,

@@ -370,6 +370,36 @@ async def test_httpx_openrouter_luna_disables_reasoning_and_sets_temperature(
     await client.close()
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("model", "effort", "max_tokens"),
+    [
+        ("anthropic/claude-sonnet-5.5", "minimal", 612),
+        ("openai/gpt-6.2-sol", "minimal", 612),
+        ("moonshotai/kimi-k3", "none", 100),
+    ],
+)
+async def test_httpx_openrouter_presets_use_supported_reasoning_effort(
+    monkeypatch: pytest.MonkeyPatch, model: str, effort: str, max_tokens: int
+) -> None:
+    fake_client = FakeAsyncClient()
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **_kwargs: fake_client)
+    client = HttpxOpenRouterClient(api_key="test-key", model=model, base_url="https://example")
+
+    result = await client.translate(
+        text="hello",
+        system_prompt="SYSTEM",
+        source_language="English",
+        target_language="Korean",
+    )
+
+    assert result == "OK"
+    body = fake_client.last_request["json"]
+    assert body["model"] == model
+    assert body["reasoning"] == {"effort": effort}
+    assert body["max_tokens"] == max_tokens
+
+
 @pytest.mark.parametrize(
     ("models", "explicit_cache"),
     [

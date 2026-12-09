@@ -13,6 +13,7 @@ import httpx
 from puripuly_heart.config.llm_profiles import (
     OPENROUTER_MODEL_DEEPSEEK_V4_FLASH_41,
     OPENROUTER_MODEL_GPT_6_LUNA,
+    openrouter_reasoning_effort,
 )
 from puripuly_heart.core import network_clients
 from puripuly_heart.core.error_messages import provider_failure_report
@@ -42,6 +43,7 @@ _LIMIT_SOURCES = frozenset(
 )
 _LIMIT_REASONS = frozenset({"in_flight_budget_exhausted", "weight_exceeds_budget"})
 _MAX_RETRY_AFTER_SECONDS = 86_400
+_REASONING_TOKEN_HEADROOM = 512
 
 
 class OpenRouterResponseError(LLMResponseError):
@@ -381,6 +383,7 @@ class HttpxOpenRouterClient:
         max_output_tokens: int | None = None,
     ) -> dict[str, object]:
         explicit_cache = all(model == OPENROUTER_MODEL_GPT_6_LUNA for model in self.models)
+        reasoning_effort = openrouter_reasoning_effort(self.models[0])
         rendered_system_prompt = _build_system_prompt(
             system_prompt=system_prompt,
             source_language=source_language,
@@ -404,14 +407,15 @@ class HttpxOpenRouterClient:
                 {"role": "system", "content": system_content},
                 {"role": "user", "content": user_message},
             ],
-            "reasoning": {"effort": "none"},
+            "reasoning": {"effort": reasoning_effort},
             "temperature": 0.6,
             "provider": _build_provider_preferences(
                 self.provider_routing,
                 model=self.model,
                 models=self.models,
             ),
-            "max_tokens": max_output_tokens or self.max_tokens,
+            "max_tokens": (max_output_tokens or self.max_tokens)
+            + (0 if reasoning_effort == "none" else _REASONING_TOKEN_HEADROOM),
         }
         if explicit_cache:
             request_body["prompt_cache_options"] = {"mode": "explicit", "ttl": "30m"}

@@ -102,6 +102,7 @@ from puripuly_heart.config.desktop_overlay_values import (
     DESKTOP_FLET_SIZE_PRESET_ORDER,
 )
 from puripuly_heart.config.llm_profiles import (
+    OPENROUTER_PRESET_BY_TRANSLATION_MODEL,
     profile_for_alias,
 )
 from puripuly_heart.config.overlay_calibration import (
@@ -375,6 +376,9 @@ _TRANSLATION_MODEL_LABEL_KEYS = {
     TranslationModel.GEMMA4_26B_31B: "provider.gemma4_26b_31b",
     TranslationModel.DEEPSEEK_V4_FLASH_41: "provider.deepseek_v4_flash_41",
     TranslationModel.GPT_6_LUNA: "provider.gpt_6_luna",
+    TranslationModel.CLAUDE_SONNET_55: "provider.claude_sonnet_55",
+    TranslationModel.GPT_62_SOL: "provider.gpt_62_sol",
+    TranslationModel.KIMI_K3: "provider.kimi_k3",
     TranslationModel.QWEN_38_FLASH: "provider.qwen38_flash",
     TranslationModel.LOCAL_LLM: "provider.local_llms",
     TranslationModel.CUSTOM_HTTP: "provider.custom_http",
@@ -416,12 +420,16 @@ _TRANSLATION_MODELS = (
     TranslationModel.GEMMA4_26B_31B,
     TranslationModel.DEEPSEEK_V4_FLASH_41,
     TranslationModel.GPT_6_LUNA,
+    TranslationModel.CLAUDE_SONNET_55,
+    TranslationModel.GPT_62_SOL,
+    TranslationModel.KIMI_K3,
     TranslationModel.LOCAL_LLM,
     TranslationModel.CUSTOM_HTTP,
     TranslationModel.QWEN_38_FLASH,
 )
 _TRANSLATION_MODEL_SECTION_ORDER = (
     "settings.translation_model.section.recommended_cloud",
+    "settings.translation_model.section.openrouter",
     "settings.translation_model.section.local",
     "settings.translation_model.section.user_settings",
     "settings.translation_model.section.others",
@@ -433,6 +441,9 @@ _TRANSLATION_MODEL_SECTION_BY_MODEL: dict[TranslationModel, str] = {
     TranslationModel.GEMMA4_26B_31B: "settings.translation_model.section.recommended_cloud",
     TranslationModel.DEEPSEEK_V4_FLASH_41: "settings.translation_model.section.recommended_cloud",
     TranslationModel.GPT_6_LUNA: "settings.translation_model.section.recommended_cloud",
+    TranslationModel.CLAUDE_SONNET_55: "settings.translation_model.section.openrouter",
+    TranslationModel.GPT_62_SOL: "settings.translation_model.section.openrouter",
+    TranslationModel.KIMI_K3: "settings.translation_model.section.openrouter",
     TranslationModel.LOCAL_LLM: "settings.translation_model.section.user_settings",
     TranslationModel.CUSTOM_HTTP: "settings.translation_model.section.user_settings",
     TranslationModel.QWEN_38_FLASH: "settings.translation_model.section.others",
@@ -5245,6 +5256,11 @@ class SettingsView(ft.Column):
                     if openrouter_source == OpenRouterCredentialSource.MANAGED
                     else OpenRouterSelectionAlias.DEEPSEEK_V4_FLASH_41_BYOK
                 )
+        elif (preset := OPENROUTER_PRESET_BY_TRANSLATION_MODEL.get(model.value)) is not None:
+            llm_provider = LLMProviderName.OPENROUTER
+            openrouter_model = OpenRouterLLMModel(preset.openrouter_model)
+            openrouter_source = OpenRouterCredentialSource.BYOK
+            openrouter_alias = OpenRouterSelectionAlias(preset.selection_alias)
         elif model == TranslationModel.QWEN_38_FLASH:
             llm_provider = LLMProviderName.QWEN
         elif model in MANAGED_GEMMA_MODELS:

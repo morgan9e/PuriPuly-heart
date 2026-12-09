@@ -731,6 +731,42 @@ def test_luna_materialization_and_roundtrip_ignore_stale_router_alias(connection
         assert actual.openrouter_selection_alias is None
 
 
+@pytest.mark.parametrize(
+    ("model", "openrouter_model", "alias"),
+    [
+        ("claude_sonnet_55", "anthropic/claude-sonnet-5.5", "claude_sonnet_55_byok"),
+        ("gpt_62_sol", "openai/gpt-6.2-sol", "gpt_62_sol_byok"),
+        ("kimi_k3", "moonshotai/kimi-k3", "kimi_k3_byok"),
+    ],
+)
+def test_openrouter_preset_materialization_persists_byok_route(
+    model: str, openrouter_model: str, alias: str
+) -> None:
+    from puripuly_heart.config.settings_vnext import serialization
+    from puripuly_heart.config.settings_vnext.migration import from_dict
+
+    canonical = AppSettingsVNext()
+    translation = replace(
+        canonical.intent.translation,
+        model=model,
+        connection="managed",
+        openrouter_model="google/gemma-4-31b-it",
+        openrouter_selected_source="managed",
+        openrouter_provider_routing="gemma4_26b_31b_latency",
+        openrouter_selection_alias="gemma4_31b_managed",
+    )
+    settings = materialize_canonical_translation_settings(
+        replace(canonical, intent=replace(canonical.intent, translation=translation))
+    )
+    actual = from_dict(serialization.to_dict(settings)).intent.translation
+    assert actual.model == model
+    assert actual.connection == "openrouter"
+    assert actual.openrouter_model == openrouter_model
+    assert actual.openrouter_selected_source == "byok"
+    assert actual.openrouter_provider_routing == "default"
+    assert actual.openrouter_selection_alias == alias
+
+
 def test_luna_materialization_does_not_persist_managed_connection() -> None:
     canonical = AppSettingsVNext()
     translated = replace(

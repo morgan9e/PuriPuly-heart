@@ -859,6 +859,7 @@ def materialize_canonical_translation_settings(settings: AppSettingsVNext) -> Ap
     from puripuly_heart.config.llm_profiles import (
         OPENROUTER_MODEL_DEEPSEEK_V4_FLASH_41,
         OPENROUTER_MODEL_GPT_6_LUNA,
+        OPENROUTER_PRESET_BY_TRANSLATION_MODEL,
         OPENROUTER_SELECTION_ALIAS_GEMMA4_26B_31B_BYOK,
         OPENROUTER_SELECTION_ALIAS_GEMMA4_26B_31B_MANAGED,
         openrouter_alias_for_fields,
@@ -886,6 +887,10 @@ def materialize_canonical_translation_settings(settings: AppSettingsVNext) -> Ap
         translation = replace(translation, model="qwen38_flash")
         model = "qwen38_flash"
     connection = translation.connection
+    preset = OPENROUTER_PRESET_BY_TRANSLATION_MODEL.get(model)
+    if preset is not None and connection != "openrouter":
+        connection = "openrouter"
+        translation = replace(translation, connection=connection)
     if model == "gpt_6_luna" and connection not in {"chatgpt", "openrouter", "official_byok"}:
         connection = "chatgpt"
         translation = replace(translation, connection=connection)
@@ -953,6 +958,13 @@ def materialize_canonical_translation_settings(settings: AppSettingsVNext) -> Ap
                 "openrouter_selection_alias": None,
                 "openrouter_provider_routing": "default",
             }
+    elif preset is not None:
+        updates = {
+            "openrouter_model": preset.openrouter_model,
+            "openrouter_selected_source": "byok",
+            "openrouter_provider_routing": "default",
+            "openrouter_selection_alias": preset.selection_alias,
+        }
     elif model == "qwen38_flash":
         updates = {
             "openrouter_provider_routing": "default",
