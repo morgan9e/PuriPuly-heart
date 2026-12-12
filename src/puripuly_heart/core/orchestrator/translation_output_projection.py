@@ -2596,6 +2596,8 @@ class TranslationOutputProjectionOwner:
         *,
         source: str | None,
         retention_format: str | None,
+        include_source: bool = False,
+        source_format: str = DEFAULT_CHATBOX_SOURCE_FORMAT,
     ) -> OutputPublicationResult | None:
         if not snapshot.text:
             return None
@@ -2639,7 +2641,8 @@ class TranslationOutputProjectionOwner:
                     channel="self",
                     transcript_text=snapshot.source_text,
                     translation_text=snapshot.text,
-                    include_source=False,
+                    include_source=include_source and bool(snapshot.source_text),
+                    source_format=source_format,
                     retention_format=retention_format,
                     source=source,
                     presentation_revision=snapshot.revision,
@@ -3165,6 +3168,8 @@ class TranslationOutputProjectionOwner:
                         self_update.snapshot,
                         source=submission.source,
                         retention_format=configuration.chatbox_retention_format,
+                        include_source=configuration.chatbox_include_source,
+                        source_format=configuration.chatbox_source_format,
                     )
                 return TranslationResultProjectionReceipt(True)
             if submission.failure_code == "stale_provider_completion":
@@ -3352,6 +3357,8 @@ class TranslationOutputProjectionOwner:
                         self_update.snapshot,
                         source=submission.source,
                         retention_format=configuration.chatbox_retention_format,
+                        include_source=configuration.chatbox_include_source,
+                        source_format=configuration.chatbox_source_format,
                     )
             else:
                 self.diagnostics.clear_latency_timeline(channel, utterance_id)
