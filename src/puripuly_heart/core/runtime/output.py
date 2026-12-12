@@ -677,9 +677,7 @@ class OutputRuntime:
             "observer": (
                 "unavailable"
                 if self.routing_observer is None
-                else "degraded"
-                if self._observer_failure_count
-                else "available"
+                else "degraded" if self._observer_failure_count else "available"
             ),
             "observer_failure_count": self._observer_failure_count,
             "observer_failure_diagnostic_id": (
@@ -2714,9 +2712,7 @@ class OutputRuntime:
                 "outcome": (
                     "submitted"
                     if ui_queue_submitted
-                    else "accepted"
-                    if accepted_handoff
-                    else "rejected"
+                    else "accepted" if accepted_handoff else "rejected"
                 ),
                 "ui_queue_submitted": ui_queue_submitted,
                 "physical_ack": False,
