@@ -12,6 +12,7 @@ from puripuly_heart.app.wiring.wiring_runtime_pipeline import runtime_pipeline_i
 from puripuly_heart.config.settings_vnext import serialization
 from puripuly_heart.config.settings_vnext.schema import AppSettingsVNext, OscIntent
 from puripuly_heart.core.chatbox_format import (
+    CHATBOX_STACK_SEPARATOR,
     MAX_CHATBOX_RETENTION_S,
     normalize_chatbox_retention_s,
     stack_chatbox_messages,
@@ -59,8 +60,11 @@ def test_normalize_chatbox_retention(value: object, expected: int) -> None:
 def test_stack_requires_both_messages_to_fit() -> None:
     assert stack_chatbox_messages("a" * 71, "b" * 72, max_chars=144) == "a" * 71 + "\n" + "b" * 72
     assert stack_chatbox_messages("a" * 72, "b" * 72, max_chars=144) is None
-    assert stack_chatbox_messages("1\n2\n3\n4", "5\n6\n7\n8\n9", max_chars=144) is not None
-    assert stack_chatbox_messages("1\n2\n3\n4\n5", "6\n7\n8\n9\n10", max_chars=144) is None
+    assert (
+        stack_chatbox_messages("1\n2\n3", "4\n5\n6\n7\n8", max_chars=144)
+        == f"1\n2\n3\n{CHATBOX_STACK_SEPARATOR}\n4\n5\n6\n7\n8"
+    )
+    assert stack_chatbox_messages("1\n2\n3\n4", "5\n6\n7\n8\n9", max_chars=144) is None
 
 
 def test_retention_off_replaces_previous_message() -> None:
