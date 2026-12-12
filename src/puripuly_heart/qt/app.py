@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
 import time
@@ -180,13 +181,15 @@ class MainWindow(QWidget):
         QApplication.quit()
 
 
-def _instance_name() -> str:
-    return f"puripuly-heart-qt-{os.environ.get('USERNAME', 'user')}"
+def _instance_name(settings_path: Path) -> str:
+    key = str(Path(settings_path).resolve()).lower().encode("utf-8")
+    user = os.environ.get("USERNAME", "user")
+    return f"puripuly-heart-qt-{user}-{hashlib.sha1(key).hexdigest()[:12]}"
 
 
-def _signal_running_instance() -> bool:
+def _signal_running_instance(settings_path: Path) -> bool:
     socket = QLocalSocket()
-    socket.connectToServer(_instance_name())
+    socket.connectToServer(_instance_name(settings_path))
     if not socket.waitForConnected(500):
         return False
     socket.write(b"show")
@@ -196,12 +199,13 @@ def _signal_running_instance() -> bool:
     return True
 
 
-def _listen_for_instances(window: MainWindow) -> QLocalServer:
+def _listen_for_instances(window: MainWindow, settings_path: Path) -> QLocalServer:
+    name = _instance_name(settings_path)
     server = QLocalServer(window)
     server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
-    if not server.listen(_instance_name()):
-        QLocalServer.removeServer(_instance_name())
-        server.listen(_instance_name())
+    if not server.listen(name):
+        QLocalServer.removeServer(name)
+        server.listen(name)
 
     def accept() -> None:
         while server.hasPendingConnections():
@@ -221,7 +225,7 @@ def run(settings_path: Path) -> int:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("com.salee.PuriPulyHeart.Qt")
     log_path = setup_logging()
     app = QApplication.instance() or QApplication(sys.argv)
-    if _signal_running_instance():
+    if _signal_running_instance(settings_path):
         LOG.info("already running; asked the existing window to show")
         return 0
     app.setApplicationName("PuriPuly Heart")
@@ -230,7 +234,7 @@ def run(settings_path: Path) -> int:
     app.setStyle("Fusion")
     THEME.load(app)
     window = MainWindow(settings_path)
-    window.instance_server = _listen_for_instances(window)
+    window.instance_server = _listen_for_instances(window, settings_path)
     window.show()
     code = app.exec()
     LOG.info("client exit code=%s", code)
