@@ -6,7 +6,6 @@ from typing import Any
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
@@ -27,20 +26,26 @@ from puripuly_heart.qt.choices import (
     SECTIONS,
     field_label,
     intent_value,
+    language_label,
     resolve_choices,
     section_for,
 )
+from puripuly_heart.qt.widgets import Switch
 
 Apply = Callable[[str, Any], None]
+Submit = Callable[[str, dict], None]
 
 
 class SettingsPage(QScrollArea):
-    def __init__(self, apply: Apply, parent: QWidget | None = None) -> None:
+    def __init__(self, apply: Apply, submit: Submit, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._apply = apply
+        self._submit = submit
+        self.engines: EnginesBox | None = None
         self._signature: tuple | None = None
         self._setters: dict[str, Callable[[Any], None]] = {}
         self.setWidgetResizable(True)
+        self.setFrameShape(QScrollArea.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._placeholder = QLabel("Waiting for PuriPuly…")
         self._placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -57,6 +62,8 @@ class SettingsPage(QScrollArea):
             self._build(fields, choices)
             self._signature = signature
         intent = (current.get("settings") or {}).get("intent") or {}
+        if self.engines is not None:
+            self.engines.update_settings(intent)
         for field, setter in self._setters.items():
             setter(intent_value(intent, field))
 
@@ -64,6 +71,11 @@ class SettingsPage(QScrollArea):
         self._setters.clear()
         container = QWidget()
         column = QVBoxLayout(container)
+        column.setContentsMargins(16, 15, 12, 17)
+        column.setSpacing(12)
+        self.engines = EnginesBox(self._submit)
+        self.engines.update_choices(choices)
+        column.addWidget(self.engines)
         schemas = choices.get("field_schemas", {})
         grouped: dict[str, list[str]] = {}
         for field in sorted(fields):
@@ -74,8 +86,7 @@ class SettingsPage(QScrollArea):
             if not members:
                 continue
             box = QGroupBox(title)
-            form = QFormLayout(box)
-            form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
+            form = _form(box)
             for field in members:
                 editor = self._editor(field, schemas.get(field) or {}, choices)
                 if editor is not None:
@@ -91,7 +102,7 @@ class SettingsPage(QScrollArea):
         if field == "osc.connection":
             return self._osc_editor(field, choices)
         if kind == "boolean":
-            box = QCheckBox()
+            box = Switch()
             box.toggled.connect(lambda checked: self._apply(field, checked))
             self._setters[field] = lambda value: _quiet(box, box.setChecked, bool(value))
             return box
@@ -212,3 +223,114 @@ def _set_text(line: QLineEdit, value: Any) -> None:
     line.setModified(False)
     if value == "<redacted>":
         line.setPlaceholderText("saved (hidden)")
+
+
+def _form(box: QGroupBox) -> QFormLayout:
+    form = QFormLayout(box)
+    form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
+    form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+    form.setHorizontalSpacing(24)
+    form.setVerticalSpacing(10)
+    return form
+
+
+def _combo() -> QComboBox:
+    combo = QComboBox()
+    combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+    combo.setMinimumContentsLength(24)
+    return combo
+
+
+def _fill(combo: QComboBox, items: list[tuple[str, str]]) -> None:
+    current = combo.currentData()
+    combo.blockSignals(True)
+    combo.clear()
+    for value, label in items:
+        combo.addItem(label, value)
+    index = combo.findData(current)
+    if index >= 0:
+        combo.setCurrentIndex(index)
+    combo.blockSignals(False)
+
+
+class EnginesBox(QGroupBox):
+    def __init__(self, submit: Submit, parent: QWidget | None = None) -> None:
+        super().__init__("Engines and languages", parent)
+        self._submit = submit
+        self._connections: dict[str, list[str]] = {}
+        self._history: dict[str, str] = {}
+        form = _form(self)
+        self.self_stt = _combo()
+        self.peer_stt = _combo()
+        self.model = _combo()
+        self.connection = _combo()
+        self.secondary_target = _combo()
+        form.addRow(QLabel("Recognition (you)"), self.self_stt)
+        form.addRow(QLabel("Recognition (them)"), self.peer_stt)
+        form.addRow(QLabel("Translation model"), self.model)
+        form.addRow(QLabel("Connection"), self.connection)
+        form.addRow(QLabel("Also translate to"), self.secondary_target)
+        self.self_stt.activated.connect(
+            lambda _i: submit(
+                "provider.apply", {"channel": "self", "provider": self.self_stt.currentData()}
+            )
+        )
+        self.peer_stt.activated.connect(
+            lambda _i: submit(
+                "provider.apply", {"channel": "peer", "provider": self.peer_stt.currentData()}
+            )
+        )
+        self.model.activated.connect(lambda _i: self._model_changed())
+        self.connection.activated.connect(lambda _i: self._apply_translation())
+        self.secondary_target.activated.connect(
+            lambda _i: submit(
+                "settings.apply",
+                {
+                    "changes": {
+                        "languages": {"secondary_target": self.secondary_target.currentData() or ""}
+                    }
+                },
+            )
+        )
+
+    def update_choices(self, choices: dict) -> None:
+        values = choices.get("choices", {})
+        _fill(self.self_stt, [(p, p) for p in values.get("stt.provider") or []])
+        _fill(self.peer_stt, [(p, p) for p in values.get("peer_stt.provider") or []])
+        self._connections = values.get("translation.connection") or {}
+        _fill(self.model, [(m, m) for m in self._connections])
+        codes = (values.get("languages") or {}).get("codes") or []
+        _fill(self.secondary_target, [("", "(none)")] + [(c, language_label(c)) for c in codes])
+
+    def update_settings(self, intent: dict) -> None:
+        _select(self.self_stt, (intent.get("stt") or {}).get("provider"))
+        _select(self.peer_stt, (intent.get("peer_stt") or {}).get("provider"))
+        translation = intent.get("translation") or {}
+        self._history = dict(translation.get("connection_history") or {})
+        _select(self.model, translation.get("model"))
+        self._fill_connections(translation.get("connection"))
+        languages = intent.get("languages") or {}
+        _select(self.secondary_target, languages.get("secondary_target_language") or "")
+
+    def _model_changed(self) -> None:
+        self._fill_connections(self._history.get(self.model.currentData()))
+        self._apply_translation()
+
+    def _apply_translation(self) -> None:
+        self._submit(
+            "settings.apply",
+            {
+                "changes": {
+                    "translation.model": self.model.currentData(),
+                    "translation.connection": self.connection.currentData(),
+                }
+            },
+        )
+
+    def _fill_connections(self, preferred: Any) -> None:
+        options = self._connections.get(self.model.currentData()) or []
+        _fill(self.connection, [(c, c) for c in options])
+        if preferred is not None:
+            _select(self.connection, preferred)
+        if self.connection.currentIndex() < 0 and options:
+            self.connection.setCurrentIndex(0)
