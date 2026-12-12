@@ -152,6 +152,9 @@ def build_parser() -> argparse.ArgumentParser:
     run_headless.add_argument("--config", type=Path, default=argparse.SUPPRESS)
     run_headless.add_argument("--ready-file", type=Path, help=argparse.SUPPRESS)
 
+    run_qt = sub.add_parser("run-qt", help="Run the native PySide6 client")
+    run_qt.add_argument("--config", type=Path, default=argparse.SUPPRESS)
+
     run_gui = sub.add_parser("run-gui", help="Run the Graphical User Interface (Flet)")
     run_gui.add_argument(
         "--debug-ui-preview",
@@ -544,6 +547,11 @@ def main(argv: list[str] | None = None) -> int:
                 return asyncio.run(run_headless(args.config, ready_file=args.ready_file))
             except KeyboardInterrupt:
                 return 130
+
+        if args.command == "run-qt":
+            from puripuly_heart.qt.app import run as run_qt
+
+            return run_qt(args.config)
 
         if args.command == "run-gui":
             return _run_gui(

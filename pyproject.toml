@@ -69,6 +69,9 @@ build = [
   "setuptools==84.2.1",
   "wheel==0.48.0",
 ]
+qt = [
+  "pyside6-essentials>=6.10",
+]
 
 [dependency-groups]
 flet-fixture = ["puri-scroll"]
