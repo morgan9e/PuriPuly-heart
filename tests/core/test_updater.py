@@ -181,3 +181,44 @@ async def test_successful_no_update_is_distinct_from_malformed_release(monkeypat
         await updater.check_for_update()
     assert caught.value.failure_diagnostics.category == "invalid_response"
     assert "private" not in repr(caught.value.failure_diagnostics)
+
+
+def _tip_release(name: str) -> dict:
+    return {
+        "tag_name": "tip",
+        "assets": [{"name": name, "browser_download_url": f"https://example/{name}"}],
+        "body": "",
+    }
+
+
+@pytest.mark.asyncio
+async def test_stamped_build_reports_new_tip_commit(monkeypatch):
+    seen = []
+
+    class Client(DummyClient):
+        async def get(self, url, **_kwargs):
+            seen.append(url)
+            return self._response
+
+    response = DummyResponse(200, _tip_release("PuriPulyHeart-Setup-2.14.0-abcdef1.exe"))
+    monkeypatch.setattr(updater, "BUILD_COMMIT", "1234567890")
+    monkeypatch.setattr(
+        updater.network_clients, "external_async_client", lambda **_kwargs: Client(response)
+    )
+
+    info = await updater.check_for_update()
+
+    assert seen == [updater.TIP_API_URL]
+    assert info.version == "2.14.0-abcdef1"
+    assert info.download_url.endswith("PuriPulyHeart-Setup-2.14.0-abcdef1.exe")
+
+
+@pytest.mark.asyncio
+async def test_stamped_build_ignores_its_own_tip_commit(monkeypatch):
+    response = DummyResponse(200, _tip_release("PuriPulyHeart-Setup-2.14.0-abcdef1.exe"))
+    monkeypatch.setattr(updater, "BUILD_COMMIT", "abcdef1234")
+    monkeypatch.setattr(
+        updater.network_clients, "external_async_client", lambda **_kwargs: DummyClient(response)
+    )
+
+    assert await updater.check_for_update() is None
