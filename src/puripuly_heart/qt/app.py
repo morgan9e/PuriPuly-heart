@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import os
 import sys
 import time
 from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QCloseEvent
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
     QApplication,
     QMenu,
@@ -178,6 +180,40 @@ class MainWindow(QWidget):
         QApplication.quit()
 
 
+def _instance_name() -> str:
+    return f"puripuly-heart-qt-{os.environ.get('USERNAME', 'user')}"
+
+
+def _signal_running_instance() -> bool:
+    socket = QLocalSocket()
+    socket.connectToServer(_instance_name())
+    if not socket.waitForConnected(500):
+        return False
+    socket.write(b"show")
+    socket.flush()
+    socket.waitForBytesWritten(500)
+    socket.disconnectFromServer()
+    return True
+
+
+def _listen_for_instances(window: MainWindow) -> QLocalServer:
+    server = QLocalServer(window)
+    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
+    if not server.listen(_instance_name()):
+        QLocalServer.removeServer(_instance_name())
+        server.listen(_instance_name())
+
+    def accept() -> None:
+        while server.hasPendingConnections():
+            connection = server.nextPendingConnection()
+            connection.disconnected.connect(connection.deleteLater)
+            LOG.info("second launch: showing existing window")
+            window.bring_to_front()
+
+    server.newConnection.connect(accept)
+    return server
+
+
 def run(settings_path: Path) -> int:
     if sys.platform == "win32":
         import ctypes
@@ -185,12 +221,16 @@ def run(settings_path: Path) -> int:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("com.salee.PuriPulyHeart.Qt")
     log_path = setup_logging()
     app = QApplication.instance() or QApplication(sys.argv)
+    if _signal_running_instance():
+        LOG.info("already running; asked the existing window to show")
+        return 0
     app.setApplicationName("PuriPuly Heart")
     app.setQuitOnLastWindowClosed(False)
     LOG.info("log file %s", log_path)
     app.setStyle("Fusion")
     THEME.load(app)
     window = MainWindow(settings_path)
+    window.instance_server = _listen_for_instances(window)
     window.show()
     code = app.exec()
     LOG.info("client exit code=%s", code)
