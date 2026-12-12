@@ -1679,7 +1679,7 @@ class TestSpecCommitPaths:
             await asyncio.wait_for(llm.all_started.wait(), timeout=1.0)
             llm.releases["ja"].set()
             await _eventually(
-                lambda: any(message.text == "translated ja" for message in osc.messages)
+                lambda: any(message.text == "hello (translated ja)" for message in osc.messages)
             )
             assert not llm.releases["zh-CN"].is_set()
             metadata = sink.active_self_overlay_metadata()
@@ -1688,7 +1688,7 @@ class TestSpecCommitPaths:
             assert [call["target_language"] for call in llm.calls] == ["zh-CN", "ja"]
             llm.releases["zh-CN"].set()
             await asyncio.wait_for(harness.translation_turns.wait_for_idle(), timeout=1.0)
-            assert osc.messages[-1].text == "translated zh-CN\ntranslated ja"
+            assert osc.messages[-1].text == "hello (translated zh-CN\ntranslated ja)"
             assert len({message.utterance_id for message in osc.messages}) == 1
             requests = harness.translation_requests
             assert requests.prepare("next", target_language="zh-CN").context == (
@@ -1752,7 +1752,7 @@ class TestSpecCommitPaths:
                 ("hello continued", "zh-CN"),
                 ("hello continued", "ja"),
             ]
-            assert osc.messages[-1].text == "translated zh-CN\ntranslated ja"
+            assert osc.messages[-1].text == "hello continued (translated zh-CN\ntranslated ja)"
         finally:
             for release in llm.releases.values():
                 release.set()
@@ -1783,7 +1783,7 @@ class TestSpecCommitPaths:
             await _eventually(lambda: harness.self_owner.merge_buffer is None)
             await asyncio.wait_for(harness.translation_turns.wait_for_idle(), timeout=1.0)
             assert llm.secondary_calls == 2
-            assert osc.messages[-1].text == "translated zh-CN\ntranslated ja"
+            assert osc.messages[-1].text == "hello (translated zh-CN\ntranslated ja)"
             assert not any(event.type == UIEventType.ERROR for event in _drain_ui(harness))
         finally:
             llm.primary_release.set()
@@ -1816,7 +1816,7 @@ class TestSpecCommitPaths:
             if secondary_ready:
                 old.releases["ja"].set()
                 await _eventually(
-                    lambda: any(message.text == "translated ja" for message in osc.messages)
+                    lambda: any(message.text == "hello (translated ja)" for message in osc.messages)
                 )
                 assert not any(
                     getattr(event, "secondary_text", "") == "translated ja" for event in sink.events
@@ -1827,7 +1827,7 @@ class TestSpecCommitPaths:
             await _eventually(lambda: harness.self_owner.merge_buffer is None)
             await asyncio.wait_for(harness.translation_turns.wait_for_idle(), timeout=1.0)
             assert [call["target_language"] for call in new.calls] == ["zh-CN", "ja"]
-            assert osc.messages[-1].text == "new\nnew"
+            assert osc.messages[-1].text == "hello (new\nnew)"
             requests = harness.translation_requests
             assert requests.prepare("next", target_language="zh-CN").context == (
                 '- [self] "hello" => "new"'
