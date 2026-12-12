@@ -13,7 +13,7 @@ from typing import Any
 
 import httpx
 
-from puripuly_heart import GITHUB_REPO, __version__
+from puripuly_heart import BUILD_COMMIT, GITHUB_REPO, UPDATE_REPO, __version__
 from puripuly_heart.core import external_network, network_clients
 from puripuly_heart.core.diagnostics import emit_failure, exception_diagnostics
 from puripuly_heart.core.messages import ErrorDiagnostics
@@ -23,6 +23,8 @@ logger = logging.getLogger(__name__)
 
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
+TIP_API_URL = f"https://api.github.com/repos/{UPDATE_REPO}/releases/tags/tip"
+_TIP_ASSET = re.compile(r"PuriPulyHeart-Setup-(.+)-([0-9a-f]{7})\.exe")
 
 
 @dataclass(slots=True)
@@ -60,6 +62,22 @@ def _is_newer(remote: str, current: str) -> bool:
     return _parse_version(remote) > _parse_version(current)
 
 
+def _tip_update(data: dict[str, Any]) -> UpdateInfo | None:
+    for asset in data.get("assets", []):
+        match = _TIP_ASSET.fullmatch(str(asset.get("name", "")))
+        url = asset.get("browser_download_url")
+        if match is None or not isinstance(url, str):
+            continue
+        if BUILD_COMMIT.startswith(match.group(2)):
+            return None
+        return UpdateInfo(
+            version=f"{match.group(1)}-{match.group(2)}",
+            download_url=url,
+            release_notes=data.get("body", ""),
+        )
+    return None
+
+
 async def check_for_update() -> UpdateInfo | None:
     """Check GitHub for a newer release.
 
@@ -74,7 +92,7 @@ async def check_for_update() -> UpdateInfo | None:
             tls=tls, policy=policy, timeout=5.0
         ) as client:
             resp = await client.get(
-                GITHUB_API_URL,
+                TIP_API_URL if BUILD_COMMIT else GITHUB_API_URL,
                 headers={"Accept": "application/vnd.github.v3+json"},
                 follow_redirects=True,
             )
@@ -83,6 +101,8 @@ async def check_for_update() -> UpdateInfo | None:
                 raise ValueError("Update service returned an unsuccessful status")
 
             data: dict[str, Any] = resp.json()
+            if BUILD_COMMIT and isinstance(data, dict):
+                return _tip_update(data)
             if not isinstance(data, dict) or not isinstance(data.get("tag_name"), str):
                 raise ValueError("Update service returned an invalid release")
             latest_version = data["tag_name"].lstrip("v")
