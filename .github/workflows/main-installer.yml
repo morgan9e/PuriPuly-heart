@@ -241,5 +241,5 @@ jobs:
             if ($asset -ne $name) { gh release delete-asset tip $asset --yes --repo $env:GITHUB_REPOSITORY }
           }
           $subject = (git log -1 --format=%s).Trim()
-          gh release edit tip --repo $env:GITHUB_REPOSITORY --prerelease --title "nightly $env:SHORT" --notes "$subject"
+          gh release edit tip --repo $env:GITHUB_REPOSITORY --prerelease=false --latest --title "nightly $env:SHORT" --notes "$subject"
           if ($LASTEXITCODE -ne 0) { throw "Could not update the tip release" }
