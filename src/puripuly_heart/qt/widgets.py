@@ -8,7 +8,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLineEdit,
-    QMenu,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -248,6 +247,7 @@ class LanguageSlot(QAbstractButton):
         super().__init__(parent)
         self.code = ""
         self.placeholder = "—"
+        self.max_size = 46
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.setMinimumHeight(64)
@@ -268,8 +268,8 @@ class LanguageSlot(QAbstractButton):
         painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         text = language_name(self.code) if self.code else self.placeholder
         rect = QRectF(self.rect())
-        size = 46
-        while size > 18 and QFontMetricsF(THEME.font(size)).horizontalAdvance(text) > rect.width():
+        size = self.max_size
+        while size > 14 and QFontMetricsF(THEME.font(size)).horizontalAdvance(text) > rect.width():
             size -= 2
         painter.setFont(THEME.font(size))
         role = (
@@ -296,59 +296,6 @@ class GlyphLabel(QWidget):
             QRectF(4, 4, self.icon_size, self.icon_size),
             THEME.color(self.role),
         )
-
-
-class LanguageCard(Card):
-    selected = Signal(str, str)
-
-    ROWS = (
-        ("mic", "source", "target"),
-        ("listen", "peer_source", "peer_target"),
-    )
-
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.codes: list[str] = []
-        self.slots: dict[str, LanguageSlot] = {}
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(36, 20, 36, 20)
-        layout.setSpacing(20)
-        for icon, source, target in self.ROWS:
-            row = QHBoxLayout()
-            row.setSpacing(10)
-            row.addWidget(GlyphLabel(icon, 34, "display_source"))
-            for index, key in enumerate((source, target)):
-                slot = LanguageSlot()
-                slot.clicked.connect(lambda _=False, k=key: self._pick(k))
-                self.slots[key] = slot
-                row.addWidget(slot, 1)
-                if index == 0:
-                    row.addWidget(GlyphLabel("arrow", 38, "secondary"))
-            layout.addLayout(row, 1)
-
-    def set_languages(self, values: dict[str, str]) -> None:
-        for key, slot in self.slots.items():
-            slot.set_code(values.get(key, ""))
-
-    def _pick(self, key: str) -> None:
-        slot = self.slots[key]
-        menu = QMenu(self)
-        if key.startswith("peer"):
-            none = menu.addAction("(none)")
-            none.setData("")
-            none.setCheckable(True)
-            none.setChecked(slot.code == "")
-        current = None
-        for code in self.codes:
-            action = menu.addAction(language_name(code))
-            action.setData(code)
-            action.setCheckable(True)
-            if code == slot.code:
-                action.setChecked(True)
-                current = action
-        chosen = menu.exec(slot.mapToGlobal(slot.rect().center()), current)
-        if chosen is not None and chosen.data() != slot.code:
-            self.selected.emit(key, chosen.data())
 
 
 class BottomNav(QWidget):

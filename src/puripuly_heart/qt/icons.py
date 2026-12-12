@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QRectF
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtGui import QColor, QIcon, QPainter
 from PySide6.QtSvg import QSvgRenderer
+
+APP_ICON = Path(__file__).resolve().parent.parent / "data" / "icons" / "icon.png"
 
 PATHS = {
     "mic": (
@@ -63,6 +66,7 @@ PATHS = {
         "c0-.55-.45-1-1-1s-1 .45-1 1z"
     ),
     "minimize": "M6 11h12v2H6z",
+    "swap": "M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z",
     "close": (
         "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19"
         " 17.59 13.41 12z"
@@ -82,3 +86,7 @@ def _renderer(name: str, color: str, opacity: float) -> QSvgRenderer:
 
 def paint(painter: QPainter, name: str, rect: QRectF, color: QColor) -> None:
     _renderer(name, color.name(), color.alphaF()).render(painter, rect)
+
+
+def app_icon() -> QIcon:
+    return QIcon(str(APP_ICON))

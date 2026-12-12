@@ -175,6 +175,27 @@ QPushButton {{
     padding: 8px 18px;
 }}
 QPushButton:hover {{ background: {p.primary}; color: {self.on_accent().name()}; }}
+QPushButton[kind="primary"] {{ background: {p.primary}; color: {self.on_accent().name()}; }}
+QPushButton[kind="primary"]:hover {{ background: {p.on_primary_container}; }}
+QPushButton[kind="primary"]:disabled, QPushButton:disabled {{ background: {p.surface_dim}; color: {p.secondary}; }}
+QPushButton[kind="flat"] {{ background: transparent; color: {p.primary}; padding: 8px 10px; }}
+QPushButton[kind="flat"]:hover {{ background: {p.primary_container}; color: {p.on_primary_container}; }}
+QPushButton[kind="danger"] {{ background: {p.error}; color: {self.on_accent().name()}; }}
+QPushButton[kind="round"] {{ padding: 6px 14px; min-width: 16px; }}
+QPushButton[kind="segment"] {{ background: {field}; color: {p.on_background}; border: 1px solid {p.divider}; }}
+QPushButton[kind="segment"]:hover {{ background: {p.primary_container}; color: {p.on_primary_container}; }}
+QPushButton[kind="segment"]:checked {{ background: {p.primary}; color: {self.on_accent().name()}; border-color: {p.primary}; }}
+QPushButton[kind="chip-close"] {{ background: transparent; color: {p.secondary}; padding: 0px 6px; }}
+QPushButton[kind="chip-close"]:hover {{ color: {p.error}; background: transparent; }}
+QFrame#Chip {{ background: {p.primary_container}; color: {p.on_primary_container}; border-radius: 14px; }}
+QCheckBox {{ spacing: 8px; }}
+QCheckBox::indicator {{ width: 16px; height: 16px; border-radius: 4px; border: 1px solid {p.secondary}; background: {field}; }}
+QCheckBox::indicator:checked {{ background: {p.primary}; border-color: {p.primary}; }}
+QSlider::groove:horizontal {{ height: 6px; border-radius: 3px; background: {p.surface_dim}; }}
+QSlider::sub-page:horizontal {{ height: 6px; border-radius: 3px; background: {p.primary}; }}
+QSlider::handle:horizontal {{ width: 18px; height: 18px; margin: -6px 0; border-radius: 9px; background: {p.primary}; }}
+QProgressBar {{ background: {p.surface_dim}; border: none; border-radius: 5px; }}
+QProgressBar::chunk {{ background: {p.primary}; border-radius: 5px; }}
 QMenu {{
     background: {field};
     border: 1px solid {p.divider};

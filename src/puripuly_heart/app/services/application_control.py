@@ -21,6 +21,7 @@ from puripuly_heart.app.ports.settings_view import (
     ActivationNoticeSettingsIntent,
     AudioInputSettingsIntent,
     AudioSettingsIntent,
+    ChatboxRetentionSettingsIntent,
     ChatboxSourceFormatSettingsIntent,
     ChatboxSourceSettingsIntent,
     ClipboardSettingsIntent,
@@ -64,6 +65,7 @@ from puripuly_heart.app.ports.settings_view import (
     SonioxSpeakerDiarizationEdit,
     SttGpuDeviceEdit,
     SystemPromptEdit,
+    TranslationContextSettingsIntent,
     TranslationHttpExtensionEdit,
     TranslationSelectionEdit,
     VrcMicInterceptSettingsIntent,
@@ -113,6 +115,7 @@ from puripuly_heart.config.translation_values import (
     supported_translation_connections,
 )
 from puripuly_heart.core.chatbox_format import (
+    CHATBOX_RETENTION_OPTIONS_S,
     DEFAULT_CHATBOX_SOURCE_FORMAT,
     valid_chatbox_source_format,
 )
@@ -142,6 +145,7 @@ from puripuly_heart.core.messages import (
     ErrorDiagnostics,
     TransactionResult,
 )
+from puripuly_heart.core.translation_context_level import TRANSLATION_CONTEXT_LEVELS
 from puripuly_heart.core.voice_input import VoiceInputRuntime
 from puripuly_heart.core.voice_input.decision import (
     MAX_TRANSCRIPT,
@@ -207,6 +211,7 @@ COMMANDS = {
     "overlay.position.reset": "Reset desktop overlay position",
     "overlay.calibrate": "Begin, change, apply or cancel overlay calibration",
     "osc.discovery.retry": "Refresh or recover automatic OSC discovery without changing settings",
+    "text.activity": "Report whether the manual text box has text (VRChat typing indicator)",
     "accounts.managed.refresh": "Re-read the managed credential's allowance without a translation request",
 }
 QUERIES = {
@@ -320,6 +325,7 @@ COMMAND_ARGUMENTS = {
     "gemma.cancel": {},
     "overlay.position.reset": {},
     "osc.discovery.retry": {},
+    "text.activity": {"has_text": "boolean"},
     "accounts.managed.refresh": {},
     "overlay.calibrate": {
         "action": ["begin", "change", "apply", "cancel"],
@@ -349,6 +355,8 @@ IMMEDIATE = {
     "peer_vad.hangover_ms": lambda v: PeerVadHangoverIntent(v),
     "peer_vad.pre_roll_ms": lambda v: PeerVadPreRollIntent(v),
     "peer_expected_languages": lambda v: PeerExpectedLanguagesIntent(tuple(v)),
+    "translation.context_level": lambda v: TranslationContextSettingsIntent(v),
+    "chatbox.retention_s": lambda v: ChatboxRetentionSettingsIntent(v),
 }
 PROVIDER_EDITS = {
     "stt.gpu_device_id": SttGpuDeviceEdit,
@@ -416,7 +424,7 @@ NUMBER_FIELDS = frozenset(
         "peer_vad.speech_threshold",
     }
 )
-INTEGER_FIELDS = frozenset({"peer_vad.hangover_ms", "peer_vad.pre_roll_ms"})
+INTEGER_FIELDS = frozenset({"peer_vad.hangover_ms", "peer_vad.pre_roll_ms", "chatbox.retention_s"})
 OBJECT_FIELDS = frozenset(
     {
         "languages",
@@ -1326,6 +1334,8 @@ class ApplicationControlOwner:
             "photo.route": list(PHOTO_ROUTES),
             "overlay.desktop_size": list(DESKTOP_FLET_SIZE_PRESET_ORDER),
             "osc.connection.mode": list(OSC_CONNECTION_MODES),
+            "translation.context_level": list(TRANSLATION_CONTEXT_LEVELS),
+            "chatbox.retention_s": list(CHATBOX_RETENTION_OPTIONS_S),
         }
         field_types = {
             name: (
@@ -3038,6 +3048,9 @@ class ApplicationControlOwner:
                 "verification": "verified" if verified else "failed",
                 "reason": "Verification successful" if verified else "verification_failed",
             }
+        if command == "text.activity":
+            app.set_manual_input_activity(_boolean(args, "has_text"))
+            return {"status": "applied"}
         if command == "osc.discovery.retry":
             if self.osc_discovery_retry is None:
                 raise RuntimeError("OSC discovery owner is unavailable")
@@ -4403,6 +4416,10 @@ def _validate_settings_field(
         valid = value in PHOTO_ROUTES
     elif name == "overlay.desktop_size":
         valid = value in DESKTOP_FLET_SIZE_PRESET_ORDER
+    elif name == "translation.context_level":
+        valid = value in TRANSLATION_CONTEXT_LEVELS
+    elif name == "chatbox.retention_s":
+        valid = value in CHATBOX_RETENTION_OPTIONS_S
     elif name == "overlay.background_alpha":
         valid = 0 <= value <= 1
     elif name in {"self_vad.speech_threshold", "peer_vad.speech_threshold"}:

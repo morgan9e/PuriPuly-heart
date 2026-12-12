@@ -6,7 +6,6 @@ from datetime import datetime
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QFrame,
-    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -18,84 +17,8 @@ from PySide6.QtWidgets import (
 from puripuly_heart.qt.theme import THEME
 from puripuly_heart.qt.widgets import (
     Card,
-    DisplayCard,
     IconButton,
-    LanguageCard,
-    PowerTile,
 )
-
-LANGUAGE_KEYS = {
-    "source": "source_language",
-    "target": "target_language",
-    "peer_source": "peer_source_language",
-    "peer_target": "peer_target_language",
-}
-
-
-class DashboardPage(QWidget):
-    toggle_requested = Signal(str, bool)
-    language_requested = Signal(str, str)
-    text_submitted = Signal(str)
-
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.setObjectName("Page")
-        grid = QGridLayout(self)
-        grid.setContentsMargins(16, 15, 16, 17)
-        grid.setSpacing(12)
-        self.tiles = {
-            "self": PowerTile("TALK", "mic"),
-            "peer": PowerTile("LISTEN", "listen"),
-            "translation": PowerTile("TRANS", "translate"),
-            "overlay": PowerTile("CAPTIONS", "captions"),
-        }
-        for (row, column), key in zip(((0, 0), (0, 1), (1, 0), (1, 1)), self.tiles, strict=True):
-            tile = self.tiles[key]
-            tile.setMinimumWidth(200)
-            tile.clicked.connect(lambda _=False, k=key: self._toggle(k))
-            grid.addWidget(tile, row, column)
-        self.display = DisplayCard()
-        self.display.submitted.connect(self.text_submitted)
-        self.languages = LanguageCard()
-        self.languages.selected.connect(self.language_requested)
-        grid.addWidget(self.display, 0, 2)
-        grid.addWidget(self.languages, 1, 2)
-        grid.setColumnStretch(0, 239)
-        grid.setColumnStretch(1, 239)
-        grid.setColumnStretch(2, 600)
-        self._latest_self: str | None = None
-        self._status = "Connecting…"
-        self.display.show_message(self._status)
-
-    def _toggle(self, key: str) -> None:
-        tile = self.tiles[key]
-        self.toggle_requested.emit(key, tile.state in (PowerTile.OFF, PowerTile.WARNING))
-
-    def set_tile(self, key: str, state: int, detail: str = "") -> None:
-        self.tiles[key].set_state(state, detail)
-
-    def set_status(self, text: str, *, notice: bool = False) -> None:
-        self._status = text
-        if notice or self._latest_self is None:
-            self.display.show_message(text)
-
-    def update_choices(self, choices: dict) -> None:
-        codes = (choices.get("choices", {}).get("languages") or {}).get("codes") or []
-        self.languages.codes = list(codes)
-
-    def update_settings(self, current: dict) -> None:
-        intent = (current.get("settings") or {}).get("intent") or {}
-        languages = intent.get("languages") or {}
-        self.languages.set_languages(
-            {key: languages.get(name) or "" for key, name in LANGUAGE_KEYS.items()}
-        )
-
-    def show_turn(self, utterance_id: str, source: str, translation: str | None) -> None:
-        self._latest_self = utterance_id
-        if translation:
-            self.display.show_message(translation, source)
-        else:
-            self.display.show_message(source)
 
 
 @dataclass
