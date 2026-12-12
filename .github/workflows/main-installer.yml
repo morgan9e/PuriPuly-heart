@@ -1,22 +1,19 @@
-name: Nightly Installer
+name: Main Installer
 
 on:
-  schedule:
-    - cron: "0 18 * * *"
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
   workflow_dispatch:
-    inputs:
-      force:
-        description: Build even if main has not changed
-        type: boolean
-        default: false
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
-  group: nightly-installer
-  cancel-in-progress: false
+  group: main-installer
+  cancel-in-progress: true
 
 env:
   PYTHON_VERSION: "3.14.10"
@@ -28,44 +25,9 @@ env:
   NATIVE_OUTPUT_ROOT: C:\d177\native-integration\release\dist
 
 jobs:
-  check:
-    name: Check main for changes
-    runs-on: ubuntu-latest
-    outputs:
-      sha: ${{ steps.state.outputs.sha }}
-      short: ${{ steps.state.outputs.short }}
-      version: ${{ steps.state.outputs.version }}
-      build: ${{ steps.state.outputs.build }}
-    steps:
-      - name: Checkout main
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: main
-          persist-credentials: false
-
-      - name: Decide whether to build
-        id: state
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FORCE: ${{ inputs.force || 'false' }}
-        run: |
-          sha=$(git rev-parse HEAD)
-          short=${sha:0:7}
-          version=$(python3 -c 'import tomllib;print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
-          existing=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=PuriPulyHeart-nightly-${short}" --jq '[.artifacts[] | select(.expired == false)] | length')
-          build=true
-          if [ "$FORCE" != "true" ] && [ "$existing" -gt 0 ]; then build=false; fi
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "short=$short" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "build=$build" >> "$GITHUB_OUTPUT"
-          echo "main $short version $version existing=$existing build=$build"
-
   build-installer:
-    name: Build nightly Windows installer
+    name: Build Windows installer
     runs-on: windows-2025
-    needs: check
-    if: needs.check.outputs.build == 'true'
     env:
       LIBCLANG_PATH: ${{ github.workspace }}\.venv\Lib\site-packages\clang\native
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
@@ -73,8 +35,16 @@ jobs:
       - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ needs.check.outputs.sha }}
           persist-credentials: false
+
+      - name: Read version and commit
+        id: meta
+        shell: pwsh
+        run: |
+          $short = (git rev-parse --short=7 HEAD).Trim()
+          $version = (& python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])").Trim()
+          "short=$short" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
       - name: Setup UV environment
         uses: ./.github/actions/setup-uv-environment
@@ -232,24 +202,23 @@ jobs:
             -InnoSetupVersion $env:INNOSETUP_VERSION `
             -InnoSetupCompiler $env:INNOSETUP_COMPILER
 
-      - name: Name the nightly installer
+      - name: Name the installer by commit
         id: name
         shell: pwsh
         env:
-          VERSION: ${{ needs.check.outputs.version }}
-          SHORT: ${{ needs.check.outputs.short }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          SHORT: ${{ steps.meta.outputs.short }}
         run: |
           $source = "installer_output/native/PuriPulyHeart-Setup-$env:VERSION.exe"
           if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Installer not found: $source" }
-          $stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMdd")
-          $name = "PuriPulyHeart-Setup-$env:VERSION-nightly.$stamp.$env:SHORT.exe"
+          $name = "PuriPulyHeart-Setup-$env:VERSION-$env:SHORT.exe"
           Move-Item -LiteralPath $source -Destination "installer_output/native/$name"
           "path=installer_output/native/$name" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
-      - name: Upload nightly installer
+      - name: Upload installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: PuriPulyHeart-nightly-${{ needs.check.outputs.short }}
+          name: PuriPulyHeart-${{ steps.meta.outputs.short }}
           path: ${{ steps.name.outputs.path }}
           if-no-files-found: error
           retention-days: 14
