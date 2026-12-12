@@ -256,7 +256,7 @@ async def test_end_to_end_secondary_first_publishes_progressive_parent_snapshots
                 break
             await asyncio.sleep(0)
         assert [(message.utterance_id, message.text) for message in osc.messages] == [
-            (parent_id, "translated-ja")
+            (parent_id, "source text (translated-ja)")
         ]
         assert osc.messages[0].target_indexes == (1,)
         assert osc.messages[0].target_languages == ("ja",)
@@ -278,8 +278,8 @@ async def test_end_to_end_secondary_first_publishes_progressive_parent_snapshots
         provider.releases[("source text", "zh-CN")].set()
         await harness.translation_turns.wait_for_idle()
         assert [(message.utterance_id, message.text) for message in osc.messages] == [
-            (parent_id, "translated-ja"),
-            (parent_id, "translated-zh-CN\ntranslated-ja"),
+            (parent_id, "source text (translated-ja)"),
+            (parent_id, "source text (translated-zh-CN\ntranslated-ja)"),
         ]
         assert osc.messages[1].target_indexes == (0, 1)
         assert osc.messages[1].target_languages == ("zh-CN", "ja")
@@ -939,14 +939,14 @@ async def test_direct_self_translation_uses_dual_target_turn_lifecycle() -> None
                 break
             await asyncio.sleep(0)
         assert [(message.utterance_id, message.text) for message in osc.messages] == [
-            (parent_id, "translated-ja")
+            (parent_id, "source text (translated-ja)")
         ]
 
         provider.releases[("source text", "zh-CN")].set()
         await asyncio.wait_for(task, timeout=1)
         assert [(message.utterance_id, message.text) for message in osc.messages] == [
-            (parent_id, "translated-ja"),
-            (parent_id, "translated-zh-CN\ntranslated-ja"),
+            (parent_id, "source text (translated-ja)"),
+            (parent_id, "source text (translated-zh-CN\ntranslated-ja)"),
         ]
     finally:
         for release in provider.releases.values():
