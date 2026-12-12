@@ -2222,6 +2222,9 @@ class TranslationOutputProjectionOwner:
         snapshot: SelfTranslationTurnSnapshot,
         *,
         source: str | None,
+        transcript_text: str = "",
+        include_source: bool = False,
+        source_format: str = DEFAULT_CHATBOX_SOURCE_FORMAT,
     ) -> OutputPublicationResult | None:
         if not snapshot.text:
             return None
@@ -2263,9 +2266,10 @@ class TranslationOutputProjectionOwner:
                 ChatboxProjection(
                     utterance_id=snapshot.parent_utterance_id,
                     channel="self",
-                    transcript_text="",
+                    transcript_text=transcript_text,
                     translation_text=snapshot.text,
-                    include_source=False,
+                    include_source=include_source and bool(transcript_text),
+                    source_format=source_format,
                     source=source,
                     presentation_revision=snapshot.revision,
                     turn_generation=snapshot.turn_generation,
@@ -2785,6 +2789,9 @@ class TranslationOutputProjectionOwner:
                     await self._publish_self_snapshot(
                         self_update.snapshot,
                         source=submission.source,
+                        transcript_text=submission.source_text,
+                        include_source=configuration.chatbox_include_source,
+                        source_format=configuration.chatbox_source_format,
                     )
                 return TranslationResultProjectionReceipt(True)
             if submission.failure_code == "stale_provider_completion":
@@ -2970,6 +2977,9 @@ class TranslationOutputProjectionOwner:
                     await self._publish_self_snapshot(
                         self_update.snapshot,
                         source=submission.source,
+                        transcript_text=submission.source_text,
+                        include_source=configuration.chatbox_include_source,
+                        source_format=configuration.chatbox_source_format,
                     )
             else:
                 self.diagnostics.clear_latency_timeline(channel, utterance_id)
