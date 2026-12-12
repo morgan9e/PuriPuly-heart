@@ -990,7 +990,6 @@ class OutputRuntime:
                     languages = tuple(target.target_language for _, target in ready)
                     include_source = (
                         state.configuration.chatbox_include_source
-                        and len(snapshot.targets) == 1
                         and (state.is_current is None or bool(snapshot.source_text))
                     )
                     payload = self._merge_chatbox_text(
