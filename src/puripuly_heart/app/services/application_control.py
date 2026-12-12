@@ -70,6 +70,7 @@ from puripuly_heart.app.ports.settings_view import (
     SonioxSpeakerDiarizationEdit,
     SttGpuDeviceEdit,
     SystemPromptEdit,
+    TranslationContextSettingsIntent,
     TranslationHttpExtensionEdit,
     TranslationSelectionEdit,
     VrcMicInterceptSettingsIntent,
@@ -157,6 +158,7 @@ from puripuly_heart.core.messages import (
     ErrorDiagnostics,
     TransactionResult,
 )
+from puripuly_heart.core.translation_context_level import TRANSLATION_CONTEXT_LEVELS
 from puripuly_heart.core.voice_input import VoiceInputRuntime
 from puripuly_heart.core.voice_input.decision import (
     MAX_TRANSCRIPT,
@@ -223,6 +225,7 @@ COMMANDS = {
     "photo.test_coordinates": "Calibrate automatic coordinates on the custom photo server using synthetic text",
     "overlay.calibrate": "Begin, change, apply or cancel overlay calibration",
     "osc.discovery.retry": "Refresh or recover automatic OSC discovery without changing settings",
+    "text.activity": "Report whether the manual text box has text (VRChat typing indicator)",
     "accounts.managed.refresh": "Re-read the managed credential's allowance without a translation request",
 }
 QUERIES = {
@@ -337,6 +340,7 @@ COMMAND_ARGUMENTS = {
     "overlay.position.reset": {},
     "photo.test_coordinates": {},
     "osc.discovery.retry": {},
+    "text.activity": {"has_text": "boolean"},
     "accounts.managed.refresh": {},
     "overlay.calibrate": {
         "action": ["begin", "change", "apply", "cancel"],
@@ -372,6 +376,7 @@ IMMEDIATE = {
     "peer_vad.hangover_ms": lambda v: PeerVadHangoverIntent(v),
     "peer_vad.pre_roll_ms": lambda v: PeerVadPreRollIntent(v),
     "peer_expected_languages": lambda v: PeerExpectedLanguagesIntent(tuple(v)),
+    "translation.context_level": lambda v: TranslationContextSettingsIntent(v),
 }
 PROVIDER_EDITS = {
     "stt.gpu_device_id": SttGpuDeviceEdit,
@@ -1396,6 +1401,7 @@ class ApplicationControlOwner:
             "photo.coordinates": list(PHOTO_COORDINATES),
             "overlay.desktop_size": list(DESKTOP_FLET_SIZE_PRESET_ORDER),
             "osc.connection.mode": list(OSC_CONNECTION_MODES),
+            "translation.context_level": list(TRANSLATION_CONTEXT_LEVELS),
         }
         field_types = {
             name: (
@@ -3156,6 +3162,9 @@ class ApplicationControlOwner:
                 "verification": "verified" if verified else "failed",
                 "reason": "Verification successful" if verified else "verification_failed",
             }
+        if command == "text.activity":
+            app.set_manual_input_activity(_boolean(args, "has_text"))
+            return {"status": "applied"}
         if command == "osc.discovery.retry":
             if self.osc_discovery_retry is None:
                 raise RuntimeError("OSC discovery owner is unavailable")
@@ -4538,6 +4547,8 @@ def _validate_settings_field(
             valid = False
     elif name == "overlay.desktop_size":
         valid = value in DESKTOP_FLET_SIZE_PRESET_ORDER
+    elif name == "translation.context_level":
+        valid = value in TRANSLATION_CONTEXT_LEVELS
     elif name == "overlay.background_alpha":
         valid = 0 <= value <= 1
     elif name in {"self_vad.speech_threshold", "peer_vad.speech_threshold"}:

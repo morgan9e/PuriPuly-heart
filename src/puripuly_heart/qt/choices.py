@@ -48,6 +48,9 @@ FIELD_PATHS = {
     "translation.model": "translation.model",
     "translation.qwen.region": "translation.qwen.region",
     "vrc_mic_intercept.enabled": "osc.vrc_mic_intercept",
+    "translation.context_level": "integrated_context.level",
+    "translation.qwen.beijing.api_host": "translation.qwen.beijing.api_host",
+    "translation.qwen.singapore.api_host": "translation.qwen.singapore.api_host",
 }
 
 CONVERSATION_FIELDS = frozenset(

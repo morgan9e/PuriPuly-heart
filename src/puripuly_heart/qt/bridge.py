@@ -22,6 +22,7 @@ from puripuly_heart.runtime_layout import current_runtime_layout
 
 EVENT_TOPICS = [
     "operation",
+    "auth",
     "settings",
     "capture",
     "transcript",
