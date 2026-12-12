@@ -4,9 +4,17 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QApplication, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtGui import QAction, QCloseEvent
+from PySide6.QtWidgets import (
+    QApplication,
+    QMenu,
+    QStackedWidget,
+    QSystemTrayIcon,
+    QVBoxLayout,
+    QWidget,
+)
 
+from puripuly_heart.qt.client import CLOSE_TO_TRAY, LOG, prefs, setup_logging
 from puripuly_heart.qt.context import AppContext
 from puripuly_heart.qt.home import HomePage
 from puripuly_heart.qt.icons import app_icon
@@ -43,9 +51,53 @@ class MainWindow(QWidget):
         self.ctx.notice.connect(self.snackbar.show_message)
         self.ctx.locale_changed.connect(self._build_pages)
         THEME.changed.connect(self._restyle)
+        self._quitting = False
+        self.tray = self._build_tray()
+        self.bridge.attached.connect(
+            lambda _s: LOG.info(
+                "attached host=%s launched_by_client=%s",
+                self.bridge.record.instance_id[:8] if self.bridge.record else "?",
+                self.bridge.launched_by_client,
+            )
+        )
+        self.bridge.detached.connect(lambda reason: LOG.info("detached: %s", reason))
         self._build_pages()
         self._restyle()
         self.ctx.start()
+
+    def _build_tray(self) -> QSystemTrayIcon | None:
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return None
+        tray = QSystemTrayIcon(app_icon(), self)
+        tray.setToolTip("PuriPuly Heart")
+        menu = QMenu(self)
+        open_action = QAction("Open PuriPuly", menu)
+        open_action.triggered.connect(self.bring_to_front)
+        quit_action = QAction("Quit PuriPuly", menu)
+        quit_action.triggered.connect(self.quit)
+        menu.addAction(open_action)
+        menu.addSeparator()
+        menu.addAction(quit_action)
+        tray.setContextMenu(menu)
+        tray.activated.connect(
+            lambda reason: reason
+            in (
+                QSystemTrayIcon.ActivationReason.Trigger,
+                QSystemTrayIcon.ActivationReason.DoubleClick,
+            )
+            and self.bring_to_front()
+        )
+        tray.show()
+        return tray
+
+    def bring_to_front(self) -> None:
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def quit(self) -> None:
+        self._quitting = True
+        self.close()
 
     def _build_pages(self) -> None:
         index = self.pages.currentIndex()
@@ -77,16 +129,34 @@ class MainWindow(QWidget):
             widget.update()
 
     def closeEvent(self, event: QCloseEvent) -> None:
+        if not self._quitting and self.tray is not None and prefs().close_action == CLOSE_TO_TRAY:
+            event.ignore()
+            self.hide()
+            LOG.info("window hidden to tray")
+            if not prefs().tray_hint_shown:
+                self.tray.showMessage(
+                    "PuriPuly Heart",
+                    "PuriPuly is still running in the tray. Right-click the icon to quit.",
+                    app_icon(),
+                    5000,
+                )
+                prefs().tray_hint_shown = True
+            return
+        LOG.info("quitting launched_by_client=%s", self.bridge.launched_by_client)
         if self.bridge.launched_by_client and self.bridge.record is not None:
             self.home.display.show_message(t("display.disconnected"))
             QApplication.processEvents()
             future = self.bridge._schedule(self.bridge._submit("app.stop", {}, None))
             try:
                 future.result(timeout=15)
-            except Exception:
-                pass
+                LOG.info("host stopped")
+            except Exception as exc:
+                LOG.warning("host stop failed: %r", exc)
         self.bridge.close()
+        if self.tray is not None:
+            self.tray.hide()
         super().closeEvent(event)
+        QApplication.quit()
 
 
 def run(settings_path: Path) -> int:
@@ -94,10 +164,15 @@ def run(settings_path: Path) -> int:
         import ctypes
 
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("com.salee.PuriPulyHeart.Qt")
+    log_path = setup_logging()
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("PuriPuly Heart")
+    app.setQuitOnLastWindowClosed(False)
+    LOG.info("log file %s", log_path)
     app.setStyle("Fusion")
     THEME.load(app)
     window = MainWindow(settings_path)
     window.show()
-    return app.exec()
+    code = app.exec()
+    LOG.info("client exit code=%s", code)
+    return code
