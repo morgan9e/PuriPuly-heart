@@ -84,6 +84,11 @@ SECTIONS = (
 )
 
 
+def language_name(code: str) -> str:
+    info = SUPPORTED_LANGUAGES.get(code)
+    return info.name if info is not None else code
+
+
 def language_label(code: str) -> str:
     info = SUPPORTED_LANGUAGES.get(code)
     return f"{info.name} ({code})" if info is not None else code
@@ -132,6 +137,50 @@ def section_for(field: str) -> str:
     return "Other"
 
 
+LABELS = {
+    "audio.input_device": "Microphone",
+    "audio.input_host_api": "Audio driver",
+    "audio.output_device": "Desktop audio device",
+    "chatbox.activation_notice.enabled": "Activation notice in chatbox",
+    "chatbox.source.enabled": "Include original text",
+    "chatbox.source.format": "Chatbox format",
+    "clipboard.enabled": "Translate copied text",
+    "local_llm.base_url": "Local LLM address",
+    "local_llm.model": "Local LLM model",
+    "locale": "App language",
+    "osc.connection": "OSC connection",
+    "overlay.background_alpha": "Caption background opacity",
+    "overlay.desktop_size": "Desktop caption size",
+    "overlay.peer_original.enabled": "Show their original speech",
+    "overlay.swap_caption_languages": "Swap caption languages",
+    "overlay.target": "Captions on",
+    "overlay.translation.enabled": "Show translations",
+    "overlay.vr_compatibility_mode": "VR compatibility mode",
+    "peer_expected_languages": "Their expected languages",
+    "peer_vad.hangover_ms": "Their speech end delay (ms)",
+    "peer_vad.pre_roll_ms": "Their speech pre-roll (ms)",
+    "peer_vad.speech_threshold": "Their speech sensitivity",
+    "photo.delete_translated": "Delete photos after translating",
+    "photo.enabled": "Photo translation",
+    "photo.route": "Photo translation route",
+    "self_vad.speech_threshold": "Your speech sensitivity",
+    "stt.cloud_free_tier_providers": "Free tier recognition",
+    "stt.custom.endpoint": "Custom recognition address",
+    "stt.custom.model": "Custom recognition model",
+    "stt.custom.realtime_profile": "Custom realtime profile",
+    "stt.elevenlabs_scribe.enable_speaker_diarization": "ElevenLabs speaker labels",
+    "stt.gpu_device_id": "Recognition GPU",
+    "stt.soniox.enable_speaker_diarization": "Soniox speaker labels",
+    "telemetry.enabled": "Send anonymous usage data",
+    "translation.gpu_device_id": "Translation GPU",
+    "translation.http_extension_id": "HTTP translation extension",
+    "translation.qwen.region": "Qwen region",
+    "vrc_mic_intercept.enabled": "Follow VRChat mic mute",
+}
+
+
 def field_label(field: str) -> str:
+    if field in LABELS:
+        return LABELS[field]
     words = field.replace("_", " ").replace(".", " · ")
     return words[:1].upper() + words[1:]
