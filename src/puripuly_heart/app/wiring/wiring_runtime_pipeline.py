@@ -114,7 +114,6 @@ class RuntimePipelineOscInputs:
     chatbox_max_chars: int
     vrc_mic_intercept: bool
     activation_notice_enabled: bool = True
-    chatbox_retention_s: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,7 +148,6 @@ def runtime_pipeline_inputs_from_vnext(
         chatbox_max_chars=osc.chatbox_max_chars,
         vrc_mic_intercept=osc.vrc_mic_intercept,
         activation_notice_enabled=osc.activation_notice_enabled,
-        chatbox_retention_s=osc.chatbox_retention_s,
     )
     translation_runtime = project_translation_runtime_settings_from_vnext(settings)
     llm_runtime_input = runtime_resolution_input_from_vnext(settings)
@@ -915,7 +913,6 @@ async def _compose_runtime_pipeline(
         sender=sender,
         clock=clock,
         max_chars=inputs.osc.chatbox_max_chars,
-        retention_s=float(inputs.osc.chatbox_retention_s),
         runtime_logging=runtime_logging,
     )
     translation_runtime_configuration = TranslationRuntimeConfigurationOwner(

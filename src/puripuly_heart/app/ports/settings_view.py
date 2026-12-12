@@ -156,7 +156,6 @@ class GeneralSettingsSnapshot:
     photo_delete_translated: bool = False
     chatbox_source_format: str = DEFAULT_CHATBOX_SOURCE_FORMAT
     chatbox_custom_format: str = DEFAULT_CHATBOX_CUSTOM_FORMAT
-    chatbox_retention_s: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -255,11 +254,6 @@ class ChatboxSourceSettingsIntent:
 class ChatboxSourceFormatSettingsIntent:
     format: str
     custom_format: str
-
-
-@dataclass(frozen=True, slots=True)
-class ChatboxRetentionSettingsIntent:
-    seconds: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -363,7 +357,6 @@ ImmediateSettingsIntent: TypeAlias = (
     | VrcMicInterceptSettingsIntent
     | ChatboxSourceSettingsIntent
     | ChatboxSourceFormatSettingsIntent
-    | ChatboxRetentionSettingsIntent
     | ActivationNoticeSettingsIntent
     | ClipboardSettingsIntent
     | PhotoEnabledSettingsIntent
@@ -533,7 +526,6 @@ __all__ = [
     "AudioInputSettingsIntent",
     "AudioSettingsChange",
     "AudioSettingsIntent",
-    "ChatboxRetentionSettingsIntent",
     "ChatboxSourceFormatSettingsIntent",
     "ChatboxSourceSettingsIntent",
     "CloudFreeTierProvidersEdit",

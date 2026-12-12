@@ -16,7 +16,6 @@ import numpy as np
 import pytest
 
 from puripuly_heart.app.adapters.ui_runtime import UiManagedRuntimeAdapter
-from puripuly_heart.app.ports.settings_view import ChatboxRetentionSettingsIntent
 from puripuly_heart.app.services.application_control import ApplicationControlOwner
 from puripuly_heart.app.services.application_control_events import ControlEvents
 from puripuly_heart.app.services.capture.peer_capture_target_application import (
@@ -29,9 +28,6 @@ from puripuly_heart.app.services.managed.managed_auth import (
 )
 from puripuly_heart.app.services.overlay import overlay_application as overlay_app_module
 from puripuly_heart.app.services.overlay.overlay_application import OverlayApplicationOwner
-from puripuly_heart.app.services.settings.settings_application import (
-    materialize_immediate_settings_intent,
-)
 from puripuly_heart.app.services.settings.settings_transaction_result import (
     SettingsTransactionResultOwner,
 )
@@ -2609,7 +2605,7 @@ async def test_chatbox_format_cli_apply_remembers_custom_template(tmp_path, monk
 
 
 @pytest.mark.asyncio
-async def test_chatbox_retention_reaches_output_after_apply_and_restart(
+async def test_chatbox_previous_template_reaches_output_after_apply_and_restart(
     tmp_path, monkeypatch, memory_osc_transports
 ) -> None:
     monkeypatch.setenv("PURIPULY_HEART_SECRETS_PASSPHRASE", "isolated-test-passphrase")
@@ -2631,30 +2627,33 @@ async def test_chatbox_retention_reaches_output_after_apply_and_restart(
                     await asyncio.sleep(0.01)
         return chatboxes[start:]
 
-    async def apply(app, seconds: int) -> None:
-        await app._settings.application.apply(
-            materialize_immediate_settings_intent(
-                app.compatibility_settings(), ChatboxRetentionSettingsIntent(seconds)
-            )
+    async def apply(app, template: str, request_id: str) -> None:
+        control = app.control()
+        submitted = await control.submit(
+            "settings.apply",
+            {"changes": {"chatbox.source.enabled": True, "chatbox.source.format": template}},
+            request_id=request_id,
         )
+        assert (await control.wait(submitted["operation_id"], timeout=5))["status"] == "applied"
 
+    previous = "{previous_original:30}\\n{translation}"
     app = compose_headless_application(path)
     try:
         await app.start()
-        app.control().bind_instance("chatbox-retention")
+        app.control().bind_instance("chatbox-previous")
         assert await send(app, "one", "two") == ["one", "two"]
-        await apply(app, 30)
+        await apply(app, previous, "previous-on")
         assert await send(app, "three", "four") == ["three", "three\nfour"]
-        await apply(app, 0)
+        await apply(app, "{original}\\n{translation}", "previous-off")
         assert await send(app, "five") == ["five"]
-        await apply(app, 30)
+        await apply(app, previous, "previous-on-again")
     finally:
         await app.stop()
 
     restarted = compose_headless_application(path)
     try:
         await restarted.start()
-        restarted.control().bind_instance("chatbox-retention-restarted")
+        restarted.control().bind_instance("chatbox-previous-restarted")
         assert await send(restarted, "six", "seven") == ["six", "six\nseven"]
     finally:
         await restarted.stop()
