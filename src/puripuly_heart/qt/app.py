@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+import time
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -14,6 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from puripuly_heart.core.control_instance import discover
 from puripuly_heart.qt.client import CLOSE_TO_TRAY, LOG, prefs, setup_logging
 from puripuly_heart.qt.context import AppContext
 from puripuly_heart.qt.home import HomePage
@@ -128,6 +130,19 @@ class MainWindow(QWidget):
         for widget in self.findChildren(QWidget):
             widget.update()
 
+    def _host_gone(self, instance_id: str) -> bool:
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                record = discover(self.ctx.settings_path)
+            except Exception:
+                return False
+            if record is None or record.instance_id != instance_id:
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.2)
+
     def closeEvent(self, event: QCloseEvent) -> None:
         if not self._quitting and self.tray is not None and prefs().close_action == CLOSE_TO_TRAY:
             event.ignore()
@@ -147,11 +162,15 @@ class MainWindow(QWidget):
             self.home.display.show_message(t("display.disconnected"))
             QApplication.processEvents()
             future = self.bridge._schedule(self.bridge._submit("app.stop", {}, None))
+            instance_id = self.bridge.record.instance_id
             try:
                 future.result(timeout=15)
                 LOG.info("host stopped")
             except Exception as exc:
-                LOG.warning("host stop failed: %r", exc)
+                if self._host_gone(instance_id):
+                    LOG.info("host stopped")
+                else:
+                    LOG.warning("host stop failed: %r", exc)
         self.bridge.close()
         if self.tray is not None:
             self.tray.hide()
