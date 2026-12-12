@@ -159,6 +159,11 @@ class GeneralPage(Page):
             fit_left(close_action),
             "What the window's close button does. Quit from the tray icon either way.",
         )
+        card.add(
+            t("settings.restore_last_state.title"),
+            fit_left(self.switch("restore_last_state.enabled")),
+            t("settings.description.restore_last_state.enabled"),
+        )
 
     def _build_chatbox(self) -> None:
         card = self.section(t("settings.chatbox_include_source"))

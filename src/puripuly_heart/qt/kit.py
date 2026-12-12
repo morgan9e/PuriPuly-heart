@@ -403,8 +403,6 @@ class Section(Card):
             heading.setProperty("role", "section")
             heading.setFont(THEME.font(17))
             self.column.addWidget(heading)
-        if description:
-            self.column.addWidget(muted(description))
         self.grid = QGridLayout()
         self.grid.setHorizontalSpacing(24)
         self.grid.setVerticalSpacing(12)
@@ -421,8 +419,6 @@ class Section(Card):
         title.setFont(THEME.font(14))
         title.setWordWrap(True)
         box.addWidget(title)
-        if description:
-            box.addWidget(muted(description, size=12))
         text.setFixedWidth(260)
         self.grid.addWidget(text, self._row, 0, Qt.AlignmentFlag.AlignVCenter)
         self.grid.addWidget(widget, self._row, 1, Qt.AlignmentFlag.AlignVCenter)
