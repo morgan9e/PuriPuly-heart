@@ -973,10 +973,7 @@ class OutputRuntime:
                     payload = self._merge_chatbox_text(
                         transcript_text=snapshot.source_text,
                         translation_text=translation_text,
-                        include_source=(
-                            state.configuration.chatbox_include_source
-                            and len(snapshot.targets) == 1
-                        ),
+                        include_source=state.configuration.chatbox_include_source,
                         source_format=state.configuration.chatbox_source_format,
                     )
                     fingerprint = (payload, snapshot.source_text, indexes, languages)
@@ -1025,10 +1022,7 @@ class OutputRuntime:
                                 channel="self",
                                 transcript_text=snapshot.source_text,
                                 translation_text=translation_text,
-                                include_source=(
-                                    state.configuration.chatbox_include_source
-                                    and len(snapshot.targets) == 1
-                                ),
+                                include_source=state.configuration.chatbox_include_source,
                                 source_format=state.configuration.chatbox_source_format,
                                 presentation_revision=snapshot.revision,
                                 turn_generation=snapshot.turn_generation,
