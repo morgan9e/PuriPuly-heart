@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from puripuly_heart.core.chatbox_format import DEFAULT_CHATBOX_CUSTOM_FORMAT
 from puripuly_heart.qt import dialogs
+from puripuly_heart.qt.client import CLOSE_QUITS, CLOSE_TO_TRAY, prefs
 from puripuly_heart.qt.context import AppContext
 from puripuly_heart.qt.kit import (
     Page,
@@ -120,6 +121,7 @@ class GeneralPage(Page):
     def __init__(self, ctx: AppContext, parent: QWidget | None = None) -> None:
         super().__init__(ctx, parent)
         self._build_ui()
+        self._build_window()
         self._build_chatbox()
         self._build_osc()
         self._build_audio()
@@ -136,6 +138,26 @@ class GeneralPage(Page):
                 "locale",
                 lambda: [(code, locale_label(code)) for code in self.ctx.choice_list("locale")],
             ),
+        )
+
+    def _build_window(self) -> None:
+        card = self.section("Window")
+        close_action = Segmented(
+            [
+                (CLOSE_TO_TRAY, "Minimize to tray"),
+                (CLOSE_QUITS, "Quit PuriPuly"),
+            ]
+        )
+        close_action.set_value(prefs().close_action)
+
+        def pick(value: str) -> None:
+            prefs().close_action = value
+
+        close_action.picked.connect(pick)
+        card.add(
+            "Close button",
+            fit_left(close_action),
+            "What the window's close button does. Quit from the tray icon either way.",
         )
 
     def _build_chatbox(self) -> None:
