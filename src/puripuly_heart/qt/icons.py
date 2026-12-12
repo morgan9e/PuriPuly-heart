@@ -7,7 +7,7 @@ from PySide6.QtCore import QByteArray, QRectF
 from PySide6.QtGui import QColor, QIcon, QPainter
 from PySide6.QtSvg import QSvgRenderer
 
-APP_ICON = Path(__file__).resolve().parent.parent / "data" / "icons" / "icon.png"
+APP_ICON = Path(__file__).resolve().parent.parent / "data" / "icons" / "icon-qt.ico"
 
 PATHS = {
     "mic": (
