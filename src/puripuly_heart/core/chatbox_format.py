@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Final, Literal
 
 CHATBOX_MAX_LINES: Final = 9
+CHATBOX_STACK_SEPARATOR: Final = "——————"
 CHATBOX_RETENTION_OPTIONS_S: Final = (0, 5, 10, 15, 30)
 MAX_CHATBOX_RETENTION_S: Final = 120
 ORIGINAL_PLACEHOLDER: Final = "{original}"
@@ -49,7 +50,10 @@ def normalize_chatbox_retention_s(value: object) -> int:
 
 
 def stack_chatbox_messages(previous: str, current: str, *, max_chars: int) -> str | None:
-    stacked = f"{previous}\n{current}"
+    if "\n" in previous or "\n" in current:
+        stacked = f"{previous}\n{CHATBOX_STACK_SEPARATOR}\n{current}"
+    else:
+        stacked = f"{previous}\n{current}"
     if len(stacked) > max_chars or stacked.count("\n") >= CHATBOX_MAX_LINES:
         return None
     return stacked
@@ -58,6 +62,7 @@ def stack_chatbox_messages(previous: str, current: str, *, max_chars: int) -> st
 __all__ = [
     "CHATBOX_MAX_LINES",
     "CHATBOX_RETENTION_OPTIONS_S",
+    "CHATBOX_STACK_SEPARATOR",
     "DEFAULT_CHATBOX_CUSTOM_FORMAT",
     "DEFAULT_CHATBOX_SOURCE_FORMAT",
     "MAX_CHATBOX_RETENTION_S",
