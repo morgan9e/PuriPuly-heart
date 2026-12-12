@@ -1,0 +1,255 @@
+name: Nightly Installer
+
+on:
+  schedule:
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build even if main has not changed
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nightly-installer
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.14.10"
+  UV_VERSION: "0.13.12"
+  INNOSETUP_VERSION: "7.1.1"
+  VULKAN_SDK_VERSION: "1.4.350.0"
+  NATIVE_INPUT_ROOT: C:\d177\native-integration\release\inputs
+  NATIVE_BUILD_ROOT: C:\d177\native-integration\release\build
+  NATIVE_OUTPUT_ROOT: C:\d177\native-integration\release\dist
+
+jobs:
+  check:
+    name: Check main for changes
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.state.outputs.sha }}
+      short: ${{ steps.state.outputs.short }}
+      version: ${{ steps.state.outputs.version }}
+      build: ${{ steps.state.outputs.build }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Decide whether to build
+        id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force || 'false' }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          short=${sha:0:7}
+          version=$(python3 -c 'import tomllib;print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
+          existing=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=PuriPulyHeart-nightly-${short}" --jq '[.artifacts[] | select(.expired == false)] | length')
+          build=true
+          if [ "$FORCE" != "true" ] && [ "$existing" -gt 0 ]; then build=false; fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "short=$short" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "main $short version $version existing=$existing build=$build"
+
+  build-installer:
+    name: Build nightly Windows installer
+    runs-on: windows-2025
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    env:
+      LIBCLANG_PATH: ${{ github.workspace }}\.venv\Lib\site-packages\clang\native
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          persist-credentials: false
+
+      - name: Setup UV environment
+        uses: ./.github/actions/setup-uv-environment
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          uv-version: ${{ env.UV_VERSION }}
+          sync-args: --extra build
+
+      - name: Prepare pinned native inputs and Flet cache
+        shell: pwsh
+        run: |
+          ./scripts/ci/prepare-native-release-inputs.ps1 `
+            -PinnedInputRoot $env:NATIVE_INPUT_ROOT
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          toolchain: "1.99.1"
+
+      - name: Setup Vulkan SDK
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "vulkan-sdk.exe"
+          $sdkRoot = "C:\d177\native-integration\release\vulkan-sdk"
+          Invoke-WebRequest `
+            -Uri "https://sdk.lunarg.com/sdk/download/$env:VULKAN_SDK_VERSION/windows/vulkan_sdk.exe?Human=true" `
+            -OutFile $installer
+          $install = Start-Process `
+            -FilePath $installer `
+            -ArgumentList @(
+              "--root", $sdkRoot,
+              "--accept-licenses", "--default-answer", "--confirm-command", "install", "copy_only=1"
+            ) `
+            -Wait -PassThru
+          if ($install.ExitCode -ne 0) {
+            throw "Vulkan SDK installer failed with exit code $($install.ExitCode)"
+          }
+          foreach ($requiredPath in @(
+            "$sdkRoot\Include\vulkan\vulkan.h",
+            "$sdkRoot\Lib\vulkan-1.lib",
+            "$sdkRoot\Bin\glslc.exe",
+            "$sdkRoot\Lib\cmake\SPIRV-Headers\SPIRV-HeadersConfig.cmake"
+          )) {
+            if (-not (Test-Path $requiredPath)) {
+              throw "Vulkan SDK file not found: $requiredPath"
+            }
+          }
+          "VULKAN_SDK=$sdkRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "CMAKE_PREFIX_PATH=$sdkRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "$sdkRoot\Bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Identify native compiler caches
+        id: compiler-cache
+        shell: pwsh
+        env:
+          NATIVE_BUILD_CONFIG: ${{ hashFiles('rust-toolchain.toml', '.cargo/config', '.cargo/config.toml', 'scripts/ci/build-native-experimental.ps1', 'scripts/ci/build-asr-worker-release.ps1', 'scripts/ci/build-voice-input-release.ps1', 'native/asr_worker/build.rs', 'native/asr_worker/cmake/**', 'native/overlay/build.rs', 'native/voice_input/build.rs', 'native/windows_version.rs') }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products "*" -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $env:NATIVE_TOOLCHAIN = @(
+            (rustc --version --verbose)
+            (cargo --version --verbose)
+            (Get-Command cmake).Source
+            (cmake --version)[0]
+            $vs
+            (Get-Content -LiteralPath (Join-Path $vs "VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt"))
+            (Get-ChildItem -Name -Directory (Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\Lib") | Sort-Object)
+          ) -join "`n"
+          @'
+          import hashlib
+          import json
+          import os
+          import tomllib
+          from importlib.metadata import version
+          from pathlib import Path
+
+          common = [os.environ[name] for name in (
+              "NATIVE_TOOLCHAIN", "NATIVE_BUILD_CONFIG", "ImageOS", "ImageVersion",
+              "GITHUB_WORKSPACE", "CARGO_HOME", "LOCALAPPDATA", "TEMP",
+              "NATIVE_BUILD_ROOT", "LIBCLANG_PATH", "CMAKE_POLICY_VERSION_MINIMUM",
+          )]
+          common.append(version("libclang"))
+          common.append({
+              name: value for name, value in os.environ.items()
+              if name.startswith(("CARGO_BUILD_", "CARGO_PROFILE_", "CARGO_TARGET_", "CMAKE_"))
+              or name in ("CARGO_ENCODED_RUSTFLAGS", "RUSTFLAGS", "CL", "_CL_", "LINK", "_LINK_")
+          })
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
+              for crate, target_dir in (("asr_worker", "asr"), ("overlay", "overlay-target"), ("voice_input", "overlay-target")):
+                  root = Path("native") / crate
+                  manifest = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
+                  lock = tomllib.loads((root / "Cargo.lock").read_text(encoding="utf-8"))
+                  package = manifest["package"]
+                  del package["version"]
+                  for entry in lock["package"]:
+                      if entry["name"] == package["name"] and "source" not in entry:
+                          del entry["version"]
+                  settings = ["x86_64-pc-windows-msvc", "release", manifest, lock]
+                  if crate == "asr_worker":
+                      settings.extend((os.environ["VULKAN_SDK_VERSION"], os.environ["VULKAN_SDK"]))
+                  digest = hashlib.sha256(json.dumps([common, settings], sort_keys=True).encode()).hexdigest()
+                  output.write(f"{crate}={digest}\n")
+                  print(f"Native compiler cache: {os.environ['GITHUB_REF']} {Path(os.environ['NATIVE_BUILD_ROOT']) / target_dir}")
+          '@ | & .\.venv\Scripts\python.exe -
+
+      - name: Cache ASR worker compilation
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ${{ env.NATIVE_BUILD_ROOT }}\asr
+            ${{ env.CARGO_HOME }}\git\db\transcribe.cpp-*
+            ${{ env.CARGO_HOME }}\git\checkouts\transcribe.cpp-*
+          key: native-release-asr-v1-${{ steps.compiler-cache.outputs.asr_worker }}
+
+      - name: Cache overlay and voice input compilation
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ env.NATIVE_BUILD_ROOT }}\overlay-target
+          key: native-release-overlay-v1-${{ steps.compiler-cache.outputs.overlay }}-${{ steps.compiler-cache.outputs.voice_input }}
+
+      - name: Prepare pinned portable Inno Setup
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "innosetup-$env:INNOSETUP_VERSION-x64.exe"
+          $compilerRoot = Join-Path $env:RUNNER_TEMP "Inno Setup $env:INNOSETUP_VERSION"
+          $releaseTag = "is-" + $env:INNOSETUP_VERSION.Replace(".", "_")
+          Invoke-WebRequest `
+            -Uri "https://github.com/jrsoftware/issrc/releases/download/$releaseTag/innosetup-$env:INNOSETUP_VERSION-x64.exe" `
+            -OutFile $installer
+          $install = Start-Process -FilePath $installer -ArgumentList @(
+            "/PORTABLE=1", "/VERYSILENT", "/CURRENTUSER", "/SP-", "/SUPPRESSMSGBOXES",
+            "/NORESTART", "/NOICONS", "/TASKS=", "/DIR=`"$compilerRoot`""
+          ) -Wait -PassThru
+          if ($install.ExitCode -ne 0) {
+            throw "Inno Setup portable extraction failed with exit code $($install.ExitCode)"
+          }
+          $compiler = Join-Path $compilerRoot "ISCC.exe"
+          if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
+            throw "Inno Setup compiler not found: $compiler"
+          }
+          "INNOSETUP_COMPILER=$compiler" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build native release artifacts
+        shell: pwsh
+        run: |
+          ./scripts/ci/build-native-release-artifacts.ps1 `
+            -ToolPython (Join-Path $PWD ".venv/Scripts/python.exe") `
+            -PinnedInputRoot $env:NATIVE_INPUT_ROOT `
+            -PythonEmbedArchive (Join-Path $env:NATIVE_INPUT_ROOT "python-$env:PYTHON_VERSION-embed-amd64.zip") `
+            -SoxrBuildEnvironment (Join-Path $PWD ".venv") `
+            -BuildRoot $env:NATIVE_BUILD_ROOT `
+            -OutputDir $env:NATIVE_OUTPUT_ROOT `
+            -InstallerOutputDir "installer_output/native" `
+            -InnoSetupVersion $env:INNOSETUP_VERSION `
+            -InnoSetupCompiler $env:INNOSETUP_COMPILER
+
+      - name: Name the nightly installer
+        id: name
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          SHORT: ${{ needs.check.outputs.short }}
+        run: |
+          $source = "installer_output/native/PuriPulyHeart-Setup-$env:VERSION.exe"
+          if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Installer not found: $source" }
+          $stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMdd")
+          $name = "PuriPulyHeart-Setup-$env:VERSION-nightly.$stamp.$env:SHORT.exe"
+          Move-Item -LiteralPath $source -Destination "installer_output/native/$name"
+          "path=installer_output/native/$name" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Upload nightly installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: PuriPulyHeart-nightly-${{ needs.check.outputs.short }}
+          path: ${{ steps.name.outputs.path }}
+          if-no-files-found: error
+          retention-days: 14
