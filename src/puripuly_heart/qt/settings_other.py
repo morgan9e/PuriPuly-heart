@@ -785,11 +785,12 @@ class SettingsPage(QWidget):
         )
         bar = QWidget()
         layout = QHBoxLayout(bar)
-        layout.setContentsMargins(16, 0, 16, 0)
+        layout.setContentsMargins(16, 0, 16, 10)
         layout.addWidget(self.tabs, 0, Qt.AlignmentFlag.AlignLeft)
         column.addWidget(bar)
         self.stack = QStackedWidget()
         for page in (ApiPage(ctx), PhotoPage(ctx), GeneralPage(ctx), OverlayPage(ctx)):
+            page.body.setContentsMargins(16, 4, 12, 17)
             self.stack.addWidget(page)
         column.addWidget(self.stack, 1)
         self.tabs.picked.connect(self.stack.setCurrentIndex)
