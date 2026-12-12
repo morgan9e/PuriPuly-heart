@@ -19,6 +19,7 @@ class SettingPresentation:
 _DEFINITIONS = {
     "locale": ("settings.section.ui", "locale", "general"),
     "clipboard.enabled": ("settings.clipboard_auto_translate", "boolean", "general"),
+    "restore_last_state.enabled": ("settings.restore_last_state.title", "boolean", "general"),
     "photo.enabled": ("settings.photo.enabled.title", "boolean", "photo"),
     "photo.route": ("settings.photo.route.title", "photo_route", "photo"),
     "photo.delete_translated": ("settings.photo.delete_translated.title", "boolean", "photo"),
@@ -128,6 +129,7 @@ for _name in (*_LANGUAGE_CODE_FIELDS, *_LANGUAGE_MODE_FIELDS):
 _CANONICAL_PATHS = {
     "locale": "ui.locale",
     "clipboard.enabled": "clipboard.auto_translate_enabled",
+    "restore_last_state.enabled": "ui.restore_last_state",
     "photo.enabled": "photo.enabled",
     "photo.route": "photo.route",
     "photo.delete_translated": "photo.delete_translated",

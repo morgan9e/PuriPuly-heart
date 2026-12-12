@@ -80,6 +80,7 @@ from puripuly_heart.app.services.desktop_overlay_application import (
 from puripuly_heart.app.services.github_star_prompt import GithubStarPromptOwner
 from puripuly_heart.app.services.github_star_prompt_settings import (
     compose_github_star_prompt_owner,
+    compose_operational_state_persister,
 )
 from puripuly_heart.app.services.gpu_provider_recovery import (
     GpuProviderRecoveryDiagnostic,
@@ -95,6 +96,7 @@ from puripuly_heart.app.services.gpu_runtime_interaction import (
 from puripuly_heart.app.services.http_extension_registry import (
     HttpExtensionRegistryService,
 )
+from puripuly_heart.app.services.launch_state import LaunchStateOwner
 from puripuly_heart.app.services.llm_connection_readiness import LlmConnectionReadinessOwner
 from puripuly_heart.app.services.local_asr.local_asr_diagnostics import LocalASRDiagnosticsOwner
 from puripuly_heart.app.services.local_asr.local_asr_gpu_provisioning import (
@@ -249,7 +251,7 @@ from puripuly_heart.config.runtime_resolution import (
     stt_supports_auto_language_detection,
 )
 from puripuly_heart.config.service_endpoints import DEFAULT_PHOTO_RELAY_ENDPOINT
-from puripuly_heart.config.settings_vnext.schema import AppSettingsVNext
+from puripuly_heart.config.settings_vnext.schema import AppSettingsVNext, LastSessionState
 from puripuly_heart.config.translation_values import TranslationModel
 from puripuly_heart.core.chatgpt.session import ChatGptSession
 from puripuly_heart.core.clipboard.watcher import create_clipboard_watcher
@@ -2332,6 +2334,28 @@ def compose_application_runtime(
     github_owner = require_github_prompt()
     audio_owner = require_audio_diagnostics()
 
+    def launch_state_values() -> LastSessionState:
+        self_capture = pipeline.self_capture
+        return LastSessionState(
+            self_capture=bool(self_capture is not None and self_capture.snapshot.desired_active),
+            peer_capture=settings.peer_translation_enabled(),
+            translation=bool(
+                managed_account is not None and managed_account.translation.intent_enabled
+            ),
+            overlay=settings.overlay_enabled(),
+        )
+
+    launch_state = LaunchStateOwner(
+        settings_provider=lambda: settings.canonical,
+        live_state=launch_state_values,
+        persist_settings_state=compose_operational_state_persister(
+            settings=settings,
+            transaction_result_sink=lambda _result: None,
+            mutation_service_provider=lambda: None,
+        ),
+        log=log_basic,
+    )
+
     def runtime_control_authority(parameter: str, task: asyncio.Task | None) -> bool | None:
         if parameter == "PuriPuly_Trans":
             return managed_account.translation.mutation_authority(task)
@@ -2432,6 +2456,7 @@ def compose_application_runtime(
             secret_store_factory=create_settings_secret_store,
         ),
         settings_results=settings_owner.results,
+        launch_state=launch_state,
         osc_state_publisher=lambda: require_vrc_mic_sync().publish_delta(),
         runtime_control_authority=runtime_control_authority,
         runtime_control_activity=runtime_control_activity,

@@ -156,6 +156,7 @@ class GeneralSettingsSnapshot:
     photo_delete_translated: bool = False
     chatbox_source_format: str = DEFAULT_CHATBOX_SOURCE_FORMAT
     chatbox_custom_format: str = DEFAULT_CHATBOX_CUSTOM_FORMAT
+    restore_last_state: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -267,6 +268,11 @@ class ClipboardSettingsIntent:
 
 
 @dataclass(frozen=True, slots=True)
+class RestoreLastStateSettingsIntent:
+    enabled: bool
+
+
+@dataclass(frozen=True, slots=True)
 class PhotoEnabledSettingsIntent:
     enabled: bool
 
@@ -359,6 +365,7 @@ ImmediateSettingsIntent: TypeAlias = (
     | ChatboxSourceFormatSettingsIntent
     | ActivationNoticeSettingsIntent
     | ClipboardSettingsIntent
+    | RestoreLastStateSettingsIntent
     | PhotoEnabledSettingsIntent
     | PhotoRouteSettingsIntent
     | PhotoDeleteTranslatedSettingsIntent
@@ -577,6 +584,7 @@ __all__ = [
     "QwenBeijingApiHostEdit",
     "QwenRegionEdit",
     "QwenSingaporeApiHostEdit",
+    "RestoreLastStateSettingsIntent",
     "SelfSttProviderEdit",
     "SelfVadSettingsIntent",
     "SettingsApplyOutcome",
