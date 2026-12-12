@@ -20,6 +20,7 @@ class SettingPresentation:
 _DEFINITIONS = {
     "locale": ("settings.section.ui", "locale", "general"),
     "clipboard.enabled": ("settings.clipboard_auto_translate", "boolean", "general"),
+    "restore_last_state.enabled": ("settings.restore_last_state.title", "boolean", "general"),
     "photo.enabled": ("settings.photo.enabled.title", "boolean", "photo"),
     "photo.route": ("settings.photo.route.title", "photo_route", "photo"),
     "photo.base_url": ("settings.local_llm.base_url", "private", "photo"),
@@ -146,6 +147,7 @@ _CANONICAL_PATHS = {
     **{f"readings.{key}": f"readings.{key}" for key in READING_SETTINGS},
     "locale": "ui.locale",
     "clipboard.enabled": "clipboard.auto_translate_enabled",
+    "restore_last_state.enabled": "ui.restore_last_state",
     "photo.enabled": "photo.enabled",
     "photo.route": "photo.route",
     "photo.base_url": "photo.base_url",

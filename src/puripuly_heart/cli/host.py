@@ -167,6 +167,9 @@ class HostedApplication:
                 if self._closing:
                     raise asyncio.CancelledError
                 lifecycle.set_cleanup_settlement_required(False)
+            schedule_restore = getattr(self.boundary, "schedule_launch_state_restore", None)
+            if callable(schedule_restore):
+                schedule_restore()
         except BaseException as exc:
             _record_failure(exc, "host_start")
             if runtime_started:

@@ -64,6 +64,7 @@ from puripuly_heart.app.ports.settings_view import (
     QwenRegionEdit,
     QwenSingaporeApiHostEdit,
     ReadingSettingsIntent,
+    RestoreLastStateSettingsIntent,
     ScribeSpeakerDiarizationEdit,
     SelfSttProviderEdit,
     SelfVadSettingsIntent,
@@ -365,6 +366,7 @@ def general_settings_snapshot(settings: object) -> GeneralSettingsSnapshot:
         japanese_furigana=intent.readings.japanese_furigana,
         korean_romanization=intent.readings.korean_romanization,
         mandarin_pinyin=intent.readings.mandarin_pinyin,
+        restore_last_state=intent.ui.restore_last_state,
     )
 
 
@@ -638,6 +640,11 @@ def materialize_immediate_settings_intent(
     elif isinstance(intent, ReadingSettingsIntent):
         updated = _with_intent(
             updated, readings=replace(updated.intent.readings, **{intent.setting: intent.enabled})
+        )
+    elif isinstance(intent, RestoreLastStateSettingsIntent):
+        updated = _with_intent(
+            updated,
+            ui=replace(updated.intent.ui, restore_last_state=intent.enabled),
         )
     elif isinstance(intent, PhotoEnabledSettingsIntent):
         updated = _with_intent(updated, photo=replace(updated.intent.photo, enabled=intent.enabled))

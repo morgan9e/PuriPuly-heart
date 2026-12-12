@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 
 from puripuly_heart.app.ports.runtime_apply import RuntimeApplyRequest
 from puripuly_heart.app.services.canonical_settings_persistence import SettingsOwner
@@ -40,14 +40,12 @@ class _GithubStarPromptNoopRuntimeApply:
         )
 
 
-def compose_github_star_prompt_owner(
+def compose_operational_state_persister(
     *,
     settings: SettingsOwner,
     transaction_result_sink: GithubStarPromptTransactionResultSink,
-    save_failure_sink: GithubStarPromptSaveFailureSink,
-    runtime_diagnostics_sink: GithubStarPromptRuntimeDiagnosticsSink,
     mutation_service_provider: GithubStarPromptSettingsMutationServiceProvider,
-) -> GithubStarPromptOwner:
+) -> Callable[[object, object], Awaitable[bool]]:
 
     async def persist_state(base: object, committed: object) -> bool:
         patch_values = build_ui_prompt_clipboard_state_settings_path_patch(base, committed)
@@ -76,9 +74,24 @@ def compose_github_star_prompt_owner(
             TRANSACTION_STATUS_SETTINGS_COMMIT_SUCCESS_RUNTIME_DEGRADED,
         }
 
+    return persist_state
+
+
+def compose_github_star_prompt_owner(
+    *,
+    settings: SettingsOwner,
+    transaction_result_sink: GithubStarPromptTransactionResultSink,
+    save_failure_sink: GithubStarPromptSaveFailureSink,
+    runtime_diagnostics_sink: GithubStarPromptRuntimeDiagnosticsSink,
+    mutation_service_provider: GithubStarPromptSettingsMutationServiceProvider,
+) -> GithubStarPromptOwner:
     return GithubStarPromptOwner(
         settings_provider=lambda: settings.canonical,
-        persist_settings_state=persist_state,
+        persist_settings_state=compose_operational_state_persister(
+            settings=settings,
+            transaction_result_sink=transaction_result_sink,
+            mutation_service_provider=mutation_service_provider,
+        ),
         log_save_failure=save_failure_sink,
         runtime_diagnostics_sink=runtime_diagnostics_sink,
     )
@@ -90,4 +103,5 @@ __all__ = [
     "GithubStarPromptSettingsMutationServiceProvider",
     "GithubStarPromptTransactionResultSink",
     "compose_github_star_prompt_owner",
+    "compose_operational_state_persister",
 ]

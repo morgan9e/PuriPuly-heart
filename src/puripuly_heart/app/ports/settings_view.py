@@ -169,6 +169,7 @@ class GeneralSettingsSnapshot:
     japanese_furigana: bool = False
     korean_romanization: bool = False
     mandarin_pinyin: bool = False
+    restore_last_state: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,6 +295,11 @@ class ReadingSettingsIntent:
 
 
 @dataclass(frozen=True, slots=True)
+class RestoreLastStateSettingsIntent:
+    enabled: bool
+
+
+@dataclass(frozen=True, slots=True)
 class PhotoEnabledSettingsIntent:
     enabled: bool
 
@@ -396,6 +402,7 @@ ImmediateSettingsIntent: TypeAlias = (
     | ActivationNoticeSettingsIntent
     | ClipboardSettingsIntent
     | ReadingSettingsIntent
+    | RestoreLastStateSettingsIntent
     | PhotoEnabledSettingsIntent
     | PhotoRouteSettingsIntent
     | PhotoServerSettingsIntent
@@ -632,6 +639,7 @@ __all__ = [
     "READING_SETTINGS",
     "ReadingSetting",
     "ReadingSettingsIntent",
+    "RestoreLastStateSettingsIntent",
     "SelfSttProviderEdit",
     "SelfVadSettingsIntent",
     "SelfVoiceRouteEdit",

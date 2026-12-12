@@ -62,6 +62,7 @@ from puripuly_heart.app.ports.settings_view import (
     QwenRegionEdit,
     QwenSingaporeApiHostEdit,
     ReadingSettingsIntent,
+    RestoreLastStateSettingsIntent,
     ScribeSpeakerDiarizationEdit,
     SelfSttProviderEdit,
     SelfVadSettingsIntent,
@@ -348,6 +349,7 @@ IMMEDIATE = {
     "locale": lambda v: LocaleSettingsIntent(v),
     "clipboard.enabled": lambda v: ClipboardSettingsIntent(v),
     **{f"readings.{key}": lambda v, k=key: ReadingSettingsIntent(k, v) for key in READING_SETTINGS},
+    "restore_last_state.enabled": lambda v: RestoreLastStateSettingsIntent(v),
     "photo.enabled": lambda v: PhotoEnabledSettingsIntent(v),
     "photo.route": lambda v: PhotoRouteSettingsIntent(v),
     "photo.base_url": lambda v: PhotoServerSettingsIntent(base_url=v),
@@ -419,6 +421,7 @@ BOOLEAN_FIELDS = frozenset(
     {
         "clipboard.enabled",
         *(f"readings.{key}" for key in READING_SETTINGS),
+        "restore_last_state.enabled",
         "photo.enabled",
         "photo.delete_translated",
         "chatbox.source.enabled",
