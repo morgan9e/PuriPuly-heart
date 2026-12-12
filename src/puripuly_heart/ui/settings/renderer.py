@@ -131,8 +131,11 @@ def compose_settings_general_surface(
         slots.activation_notice_middle,
         slots.activation_notice_trailing,
     )
+    rows = [primary_row, audio_row, vad_row, clipboard_row, activation_notice_row]
+    if slots.startup_row is not None:
+        rows.append(compose_settings_triple_row(*slots.startup_row))
     return SettingsGeneralSurfaceRegions(
-        rows=(primary_row, audio_row, vad_row, clipboard_row, activation_notice_row),
+        rows=tuple(rows),
         primary_row=primary_row,
         audio_row=audio_row,
         vad_row=vad_row,

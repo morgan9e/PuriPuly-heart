@@ -250,6 +250,7 @@ class SettingsGeneralSurfaceSlots:
     activation_notice: ft.Control
     activation_notice_middle: ft.Control
     activation_notice_trailing: ft.Control
+    startup_row: tuple[ft.Control, ft.Control, ft.Control] | None = None
 
 
 @dataclass(frozen=True, slots=True)

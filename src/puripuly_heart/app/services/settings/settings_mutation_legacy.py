@@ -136,6 +136,7 @@ ORDER24_UI_PROMPT_CLIPBOARD_STATE_SETTINGS_PATHS: Final[tuple[str, ...]] = (
     "intent.secrets.backend",
     "intent.secrets.encrypted_file_path",
     "intent.ui.locale",
+    "intent.ui.restore_last_state",
     "state.peer_translation.eula_accepted",
     "state.integrated_context.bootstrapped",
     "intent.clipboard.auto_translate_enabled",
@@ -145,6 +146,10 @@ ORDER24_UI_PROMPT_CLIPBOARD_STATE_SETTINGS_PATHS: Final[tuple[str, ...]] = (
     "state.github_star_prompt.show_count",
     "state.github_star_prompt.translation_success_observed",
     "state.github_star_prompt.eligible_launch_count",
+    "state.last_session.self_capture",
+    "state.last_session.peer_capture",
+    "state.last_session.translation",
+    "state.last_session.overlay",
     "intent.prompts.system_prompt_override",
 )
 

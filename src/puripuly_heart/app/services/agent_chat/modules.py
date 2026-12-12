@@ -95,6 +95,7 @@ MODULE_FIELDS = {
     "general": (
         "locale",
         "clipboard.enabled",
+        "restore_last_state.enabled",
         "telemetry.enabled",
         "photo.enabled",
         "photo.route",
