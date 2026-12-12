@@ -812,6 +812,11 @@ class SecretsIntent:
 @dataclass(frozen=True, slots=True)
 class UiIntent:
     locale: str = "en"
+    restore_last_state: bool = False
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.restore_last_state, bool):
+            raise ValueError("ui restore_last_state must be a boolean")
 
 
 @dataclass(frozen=True, slots=True)
@@ -1090,6 +1095,19 @@ class MainInputHintState:
 
 
 @dataclass(frozen=True, slots=True)
+class LastSessionState:
+    self_capture: bool = False
+    peer_capture: bool = False
+    translation: bool = False
+    overlay: bool = False
+
+    def __post_init__(self) -> None:
+        for name in ("self_capture", "peer_capture", "translation", "overlay"):
+            if not isinstance(getattr(self, name), bool):
+                raise ValueError(f"last session {name} must be a boolean")
+
+
+@dataclass(frozen=True, slots=True)
 class TelemetryOperationalState:
     anonymous_id: str | None = field(default_factory=new_anonymous_telemetry_identifier)
     last_sent_date_utc: str | None = None
@@ -1113,6 +1131,7 @@ class PersistedOperationalState:
     peer_translation: PeerTranslationState = field(default_factory=PeerTranslationState)
     integrated_context: IntegratedContextState = field(default_factory=IntegratedContextState)
     main_input_hint: MainInputHintState = field(default_factory=MainInputHintState)
+    last_session: LastSessionState = field(default_factory=LastSessionState)
     telemetry: TelemetryOperationalState = field(default_factory=TelemetryOperationalState)
 
 
@@ -1221,6 +1240,7 @@ __all__ = [
     "IntegratedContextState",
     "is_safe_compatibility_extension_key",
     "LanguageIntent",
+    "LastSessionState",
     "LocalLLMIntent",
     "MainInputHintState",
     "ManagedConnectionState",
