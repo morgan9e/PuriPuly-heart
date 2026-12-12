@@ -72,6 +72,7 @@ from puripuly_heart.app.services.application_shutdown import (
     application_shutdown_callback,
 )
 from puripuly_heart.app.services.application_startup import ApplicationStartupOwner
+from puripuly_heart.app.services.launch_state import LaunchStateOwner
 from puripuly_heart.app.services.settings.settings_transaction_result import (
     SettingsTransactionResultOwner,
 )
@@ -190,6 +191,10 @@ _ORDERED_INTENTS = frozenset(
     }
 )
 
+_LAUNCH_STATE_SETTINGS_INTENTS = frozenset(
+    {"apply_settings", "apply_settings_intent", "apply_settings_change"}
+)
+
 _RUNTIME_OSC_PARAMETERS = {
     "set_stt_enabled": "PuriPuly_Talk",
     "set_peer_translation_enabled": "PuriPuly_Listen",
@@ -263,7 +268,13 @@ def _guard_application_intent(method: Callable[..., Any]) -> Callable[..., Any]:
         async def invoke_async(self, *args: Any, **kwargs: Any) -> Any:
             parameter = _RUNTIME_OSC_PARAMETERS.get(method.__name__)
             if parameter is None:
-                return await invoke_ordered(self, *args, **kwargs)
+                result = await invoke_ordered(self, *args, **kwargs)
+                if (
+                    method.__name__ in _LAUNCH_STATE_SETTINGS_INTENTS
+                    and self._launch_state is not None
+                ):
+                    self._launch_state.observe_settings()
+                return result
             task = asyncio.current_task()
             self._osc_runtime_activity[task] = _RuntimeControlActivity(
                 parameter,
@@ -275,6 +286,8 @@ def _guard_application_intent(method: Callable[..., Any]) -> Callable[..., Any]:
             finally:
                 self._osc_runtime_activity.pop(task, None)
                 await self._publish_osc_state()
+                if self._launch_state is not None:
+                    self._launch_state.observe_toggle()
 
         return invoke_async
 
@@ -312,7 +325,9 @@ class UiApplicationBoundary:
         runtime_control_authority: Callable[[str, asyncio.Task | None], bool | None] | None = None,
         runtime_control_activity: Callable[[], tuple[tuple[str, bool], ...]] | None = None,
         settings_results: SettingsTransactionResultOwner | None = None,
+        launch_state: LaunchStateOwner | None = None,
     ) -> None:
+        self._launch_state = launch_state
         self._startup = startup
         self._startup_task: asyncio.Task[None] | None = None
         self._startup_closed = False
@@ -383,6 +398,18 @@ class UiApplicationBoundary:
                 callback=self.close_github_star_prompt_runtime,
             ),
             application_shutdown_callback(
+                phase=SHUTDOWN_PHASE_FREEZE_INGRESS,
+                owner_name="LaunchStateOwner",
+                callback_name="stop_ingress",
+                callback=self._stop_launch_state,
+            ),
+            application_shutdown_callback(
+                phase=SHUTDOWN_PHASE_STOP_EXTERNAL_PRODUCERS,
+                owner_name="LaunchStateOwner",
+                callback_name="close",
+                callback=self._close_launch_state,
+            ),
+            application_shutdown_callback(
                 phase=SHUTDOWN_PHASE_STOP_EXTERNAL_PRODUCERS,
                 owner_name="OAuthRuntime",
                 callback_name="close",
@@ -401,6 +428,19 @@ class UiApplicationBoundary:
 
     def attach_control(self, control: ApplicationControlOwner) -> None:
         self._control = control
+
+    def schedule_launch_state_restore(self) -> bool:
+        if self._launch_state is None or self._control is None:
+            return False
+        return self._launch_state.schedule_restore(self._control)
+
+    def _stop_launch_state(self) -> None:
+        if self._launch_state is not None:
+            self._launch_state.stop_ingress()
+
+    async def _close_launch_state(self) -> None:
+        if self._launch_state is not None:
+            await self._launch_state.close()
 
     def agent_chat(self) -> AgentChatPort | None:
         return self._agent_chat

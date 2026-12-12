@@ -62,6 +62,7 @@ from puripuly_heart.app.ports.settings_view import (
     QwenBeijingApiHostEdit,
     QwenRegionEdit,
     QwenSingaporeApiHostEdit,
+    RestoreLastStateSettingsIntent,
     ScribeSpeakerDiarizationEdit,
     SelfSttProviderEdit,
     SelfVadSettingsIntent,
@@ -356,6 +357,7 @@ def general_settings_snapshot(settings: object) -> GeneralSettingsSnapshot:
         chatbox_custom_format=intent.osc.chatbox_custom_format,
         translation_context_level=intent.integrated_context.level,
         chatbox_retention_s=intent.osc.chatbox_retention_s,
+        restore_last_state=intent.ui.restore_last_state,
     )
 
 
@@ -639,6 +641,11 @@ def materialize_immediate_settings_intent(
         updated = _with_intent(
             updated,
             clipboard=replace(updated.intent.clipboard, auto_translate_enabled=intent.enabled),
+        )
+    elif isinstance(intent, RestoreLastStateSettingsIntent):
+        updated = _with_intent(
+            updated,
+            ui=replace(updated.intent.ui, restore_last_state=intent.enabled),
         )
     elif isinstance(intent, PhotoEnabledSettingsIntent):
         updated = _with_intent(updated, photo=replace(updated.intent.photo, enabled=intent.enabled))
