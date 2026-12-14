@@ -48,6 +48,7 @@ SPECIAL_THANKS = (
     ("xxxxxshiro", "https://vrchat.com/home/user/usr_39788233-af01-47a4-92da-c5ee39b20e06"),
     ("koz39", "https://github.com/KOZ39"),
     ("cornerfish", "https://space.bilibili.com/15157346"),
+    ("morgan9e", "https://github.com/morgan9e"),
 )
 
 
