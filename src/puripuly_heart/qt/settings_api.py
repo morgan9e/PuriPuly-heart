@@ -5,7 +5,7 @@ from typing import Any
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QHBoxLayout, QPlainTextEdit, QProgressBar, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QProgressBar, QWidget
 
 from puripuly_heart.qt import dialogs
 from puripuly_heart.qt.context import AppContext
@@ -23,6 +23,7 @@ from puripuly_heart.qt.labels import (
     CUSTOM_STT,
     CUSTOM_VOCABULARY_PROVIDERS,
     DIARIZATION_PROVIDERS,
+    LIVE_TRANSLATE,
     LOCAL_GPU_STT,
     PEER_HINT_PROVIDERS,
     connection_label,
@@ -80,21 +81,44 @@ class ApiPage(Page):
     def connection(self) -> str:
         return self.ctx.value("translation.connection") or ""
 
+    def live(self, peer: bool = False) -> bool:
+        field = "translation.peer_voice_route" if peer else "translation.self_voice_route"
+        return self.ctx.value(field) == LIVE_TRANSLATE
+
+    def _set_route(self, route: str, then=None) -> None:
+        if self.live() == self.live(peer=True) == (route == LIVE_TRANSLATE):
+            if then is not None:
+                then()
+            return
+        self.ctx.apply(
+            {"translation.self_voice_route": route, "translation.peer_voice_route": route},
+            (lambda _r, e: e is None and then()) if then is not None else None,
+        )
+
+    def _pick_stt(self, channel: str, value: Any) -> None:
+        if value == LIVE_TRANSLATE:
+            self._set_route(LIVE_TRANSLATE)
+            return
+        self._set_route(
+            "asr_llm",
+            lambda: self.ctx.submit(
+                "provider.apply", {"channel": channel, "provider": value}, refresh=("settings",)
+            ),
+        )
+
     def _build_recognition(self) -> None:
         card = self.section(t("settings.section.stt"))
         self_stt = self.choice(
             "stt.provider",
             lambda: stt_options(self.ctx.choice_list("stt.provider")),
-            lambda v: self.ctx.submit(
-                "provider.apply", {"channel": "self", "provider": v}, refresh=("settings",)
-            ),
+            lambda v: self._pick_stt("self", v),
+            lambda: LIVE_TRANSLATE if self.live() else self.stt(),
         )
         peer_stt = self.choice(
             "peer_stt.provider",
             lambda: stt_options(self.ctx.choice_list("peer_stt.provider")),
-            lambda v: self.ctx.submit(
-                "provider.apply", {"channel": "peer", "provider": v}, refresh=("settings",)
-            ),
+            lambda v: self._pick_stt("peer", v),
+            lambda: LIVE_TRANSLATE if self.live(peer=True) else self.peer_stt(),
         )
         card.add(t("settings.description.stt.provider"), self_stt)
         card.add(t("settings.section.peer_stt"), peer_stt)
@@ -179,6 +203,7 @@ class ApiPage(Page):
             ],
         )
         self.rows["connection"] = card.add(t("settings.translation_connection"), connection)
+        self.connection_title = self.rows["connection"][0].findChild(QLabel)
         extension = self.choice(
             "translation.http_extension_id",
             lambda: [("", t("settings.http_extension.none"))]
@@ -197,6 +222,8 @@ class ApiPage(Page):
         self.rows["extension"] = card.add(t("settings.http_extension.title"), holder)
 
     def _model_value(self) -> str:
+        if self.live():
+            return LIVE_TRANSLATE
         model = self.model()
         if model == "managed_gemma":
             return f"managed_gemma:{self.connection() or 'cpu'}"
@@ -204,6 +231,12 @@ class ApiPage(Page):
 
     def _pick_model(self, value: Any) -> None:
         if not isinstance(value, str):
+            return
+        if value == LIVE_TRANSLATE:
+            self._set_route(LIVE_TRANSLATE)
+            return
+        if self.live():
+            self._set_route("asr_llm", lambda: self._pick_model(value))
             return
         if value.startswith("managed_gemma:"):
             self.ctx.apply(
@@ -598,9 +631,19 @@ class ApiPage(Page):
             if "rolling_free" in providers
             else set()
         )
+        live = self.live() or self.live(peer=True)
+        self.connection_title.setText(
+            t(
+                "settings.voice_translation.keyboard_connection"
+                if self.live()
+                else "settings.translation_connection"
+            )
+        )
         relevant = {
             "deepgram_api_key": "deepgram" in providers or "deepgram" in free,
-            "gemini_api_key": "gemini_transcribe" in providers or "gemini_transcribe" in free,
+            "gemini_api_key": live
+            or "gemini_transcribe" in providers
+            or "gemini_transcribe" in free,
             "elevenlabs_scribe_api_key": "elevenlabs_scribe" in providers
             or "elevenlabs_scribe" in free,
             "soniox_api_key": "soniox" in providers,

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from PySide6.QtCore import Qt
@@ -13,7 +14,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from puripuly_heart.core.chatbox_format import DEFAULT_CHATBOX_CUSTOM_FORMAT
+from puripuly_heart.app.ports.settings_view import READING_SETTINGS
+from puripuly_heart.config.photo_server import PHOTO_COORDINATES
+from puripuly_heart.core.chatbox_format import (
+    DEFAULT_CHATBOX_CUSTOM_FORMAT,
+    MAX_CHATBOX_SOURCE_FORMAT_CHARS,
+    format_chatbox_source,
+    valid_chatbox_source_format,
+)
+from puripuly_heart.core.photo.coordinates import inferred_coordinates
 from puripuly_heart.qt import dialogs
 from puripuly_heart.qt.client import CLOSE_QUITS, CLOSE_TO_TRAY, prefs
 from puripuly_heart.qt.context import AppContext
@@ -86,13 +95,77 @@ class PhotoPage(Page):
             ),
         )
         self.remaining = muted()
-        card.add(t("settings.photo.remaining.title"), self.remaining)
+        self.remaining_row = card.add(t("settings.photo.remaining.title"), self.remaining)
+        self.key_rows = {
+            "gemini": card.add(t("settings.gemini_api_key"), self.secret("gemini_api_key")),
+            "openai": card.add(t("settings.openai_api_key"), self.secret("openai_api_key")),
+        }
         card.add(
             t("settings.photo.delete_translated.title"),
             fit_left(self.switch("photo.delete_translated")),
             t("settings.description.photo.delete_translated"),
         )
+        self._build_server()
         self.finish()
+
+    def _build_server(self) -> None:
+        card = self.section(t("settings.photo.route.custom"))
+        self.server_card = card
+        card.add(
+            t("settings.local_llm.base_url"),
+            self.text("photo.base_url", "http://127.0.0.1:11434/v1"),
+        )
+        card.add(t("settings.local_llm.model"), self.text("photo.model"))
+        card.add(t("settings.local_llm.api_key"), self.secret("photo_api_key"))
+        card.add(
+            t("settings.photo.coordinates.title"),
+            self.choice(
+                "photo.coordinates",
+                lambda: [
+                    (mode, t(f"settings.photo.coordinates.{mode}")) for mode in PHOTO_COORDINATES
+                ],
+            ),
+        )
+        self.test = button(t("settings.photo.test"), "", self._test)
+        self.test_hint = muted()
+        self.test_row = card.add("", row(self.test, self.test_hint))
+        extra = TextField('{"temperature": 0}')
+        extra.committed.connect(self._save_extra_body)
+        card.add(t("settings.local_llm.extra_body"), extra)
+
+        def sync() -> None:
+            body = self.ctx.section("photo", "extra_body")
+            if isinstance(body, dict):
+                extra.set_value(json.dumps(body, ensure_ascii=False) if body else "")
+
+        self.on_sync(sync)
+        self._testing = False
+
+    def _save_extra_body(self, text: str) -> None:
+        text = text.strip() or "{}"
+        try:
+            parsed = json.loads(text)
+        except ValueError:
+            parsed = None
+        if not isinstance(parsed, dict):
+            self.ctx.notice.emit(t("settings.photo.invalid_body"), "error")
+            return
+        self.ctx.apply({"photo.extra_body_json": json.dumps(parsed, ensure_ascii=False)})
+
+    def _test(self) -> None:
+        if self._testing:
+            return
+        self._testing = True
+        self.refresh()
+
+        def done(receipt: Any, error: BaseException | None) -> None:
+            self._testing = False
+            if error is not None or (receipt or {}).get("status") not in ("applied", "completed"):
+                self.ctx.notice.emit(t("settings.photo.test_failed"), "error")
+            self.ctx.schedule("status")
+            self.refresh()
+
+        self.ctx.submit("photo.test_coordinates", {}, done, quiet=True)
 
     def _model_label(self) -> QLabel:
         label = QLabel()
@@ -102,11 +175,31 @@ class PhotoPage(Page):
     def refresh(self) -> None:
         route = self.ctx.value("photo.route") or "managed"
         self.model_label.setText(
-            t("settings.photo.model.gemini")
-            if route == "gemini"
-            else t("settings.photo.model.luna")
+            t(f"settings.photo.model.{route if route in ('gemini', 'custom') else 'luna'}")
         )
+        for name, widgets in self.key_rows.items():
+            for widget in widgets:
+                widget.setVisible(route == name)
+        for widget in self.remaining_row:
+            widget.setVisible(route == "managed")
+        self.server_card.setVisible(route == "custom")
         photo = self.ctx.photo
+        if route == "custom":
+            mode = self.ctx.value("photo.coordinates") or "auto"
+            inferred = inferred_coordinates(self.ctx.value("photo.model") or "")
+            effective = inferred or photo.get("coordinates")
+            show_test = mode == "auto" and inferred is None
+            for widget in self.test_row:
+                widget.setVisible(show_test)
+            self.test.setEnabled(not self._testing)
+            self.test.setText(
+                t("settings.photo.testing" if self._testing else "settings.photo.test")
+            )
+            self.test_hint.setText(
+                t("settings.photo.tested") + f" · {t(f'settings.photo.coordinates.{effective}')}"
+                if effective
+                else t("settings.photo.test_hint")
+            )
         remaining, allowance = photo.get("remaining"), photo.get("allowance")
         if isinstance(remaining, int) and isinstance(allowance, int):
             text = t("settings.photo.remaining.value", remaining=remaining, allowance=allowance)
@@ -177,7 +270,7 @@ class GeneralPage(Page):
         self.chatbox_mode.picked.connect(self._pick_chatbox_mode)
         card.add(t("settings.chatbox_source.mode"), fit_left(self.chatbox_mode))
         self.chatbox_format = TextField(DEFAULT_CHATBOX_FORMAT)
-        self.chatbox_format.setMaxLength(120)
+        self.chatbox_format.setMaxLength(MAX_CHATBOX_SOURCE_FORMAT_CHARS)
         self.chatbox_format.committed.connect(self._save_chatbox_format)
         self.chatbox_format.textChanged.connect(lambda _t: self._preview())
         reset = button(t("settings.chatbox_source.reset"), "flat", self._reset_chatbox_format)
@@ -222,12 +315,17 @@ class GeneralPage(Page):
             if self.chatbox_mode.value == "custom"
             else DEFAULT_CHATBOX_FORMAT
         )
-        try:
-            text = fmt.replace("\\n", "\n").format(
-                original=t("settings.chatbox_source.sample_original"),
-                translation=t("settings.chatbox_source.sample_translation"),
+        if valid_chatbox_source_format(fmt):
+            text = format_chatbox_source(
+                fmt,
+                t("settings.chatbox_source.sample_original"),
+                t("settings.chatbox_source.sample_translation"),
+                (
+                    t("settings.chatbox_source.sample_previous_original"),
+                    t("settings.chatbox_source.sample_previous_translation"),
+                ),
             )
-        except KeyError, IndexError, ValueError:
+        else:
             text = t("settings.chatbox_source.format_invalid")
         self.preview.setText(text)
 
@@ -248,11 +346,11 @@ class GeneralPage(Page):
 
     def _save_chatbox_format(self, text: str) -> None:
         text = text.strip()
-        if "{translation}" not in text:
-            self.ctx.notice.emit(t("settings.chatbox_source.format_invalid"), "error")
-            return
-        if len(text) > 120:
+        if len(text) > MAX_CHATBOX_SOURCE_FORMAT_CHARS:
             self.ctx.notice.emit(t("settings.chatbox_source.format_too_long"), "error")
+            return
+        if not valid_chatbox_source_format(text):
+            self.ctx.notice.emit(t("settings.chatbox_source.format_invalid"), "error")
             return
         self.ctx.apply({"chatbox.source.enabled": True, "chatbox.source.format": text})
 
@@ -516,6 +614,7 @@ class OverlayPage(Page):
         self._build_location()
         self._build_vr()
         self._build_desktop()
+        self._build_readings()
         self.finish()
 
     def overlay_settings(self) -> dict:
@@ -725,6 +824,14 @@ class OverlayPage(Page):
             )
 
         self.on_sync(sync)
+
+    def _build_readings(self) -> None:
+        card = self.section(t("settings.readings"))
+        for setting in READING_SETTINGS:
+            card.add(
+                t(f"settings.readings.{setting}"),
+                fit_left(self.switch(f"readings.{setting}")),
+            )
 
     def _step_alpha(self, direction: int) -> None:
         alpha = self.ctx.value("overlay.background_alpha")

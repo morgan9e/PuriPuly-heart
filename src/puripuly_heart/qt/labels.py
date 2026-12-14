@@ -5,12 +5,14 @@ from typing import Any
 from puripuly_heart.ui.i18n import language_name, provider_label, t
 
 HEADER = "\x00header"
+LIVE_TRANSLATE = "gemini-4-live-translate"
 
 STT_SECTIONS = (
     ("settings.stt.section.recommended_cloud", ("rolling_free", "soniox", "qwen_audio")),
     ("settings.stt.section.recommended_local", ("local_cpu_auto",)),
     ("settings.stt.section.cloud", ("deepgram", "gemini_transcribe", "elevenlabs_scribe")),
     ("settings.stt.section.gpu_inference", ("local_qwen_gpu", "local_cohere_gpu")),
+    ("settings.stt.section.all_in_one", (LIVE_TRANSLATE,)),
     (
         "settings.stt.section.cpu_inference",
         ("local_cohere_nano", "local_gigaam", "local_fun_asr_nano", "local_kanaria_ja"),
@@ -25,17 +27,19 @@ MODEL_SECTIONS = (
             "gemma4_26b_31b",
             "deepseek_v4_flash_41",
             "gpt_6_luna",
-            "claude_sonnet_55",
-            "gpt_62_sol",
-            "kimi_k3",
-            "qwen38_flash",
         ),
+    ),
+    (
+        "settings.translation_model.section.openrouter",
+        ("claude_sonnet_55", "gpt_62_sol", "kimi_k3"),
     ),
     (
         "settings.translation_model.section.local",
         ("managed_gemma:cpu", "managed_gemma:gpu", "managed_gemma_26b"),
     ),
+    ("settings.translation_model.section.all_in_one", (LIVE_TRANSLATE,)),
     ("settings.translation_model.section.user_settings", ("local_llm", "custom_http")),
+    ("settings.translation_model.section.others", ("qwen38_flash",)),
 )
 CUSTOM_VOCABULARY_PROVIDERS = frozenset(
     {"rolling_free", "deepgram", "soniox", "gemini_transcribe", "qwen_audio", "elevenlabs_scribe"}
@@ -47,10 +51,14 @@ DIARIZATION_PROVIDERS = frozenset({"soniox", "elevenlabs_scribe"})
 
 
 def stt_label(code: str) -> str:
+    if code == LIVE_TRANSLATE:
+        return t("settings.voice_translation.gemini-4-live-translate")
     return provider_label(code) if code else ""
 
 
 def model_label(code: str) -> str:
+    if code == LIVE_TRANSLATE:
+        return t("settings.voice_translation.gemini-4-live-translate")
     if code == "managed_gemma:cpu":
         return t("provider.managed_gemma_cpu")
     if code == "managed_gemma:gpu":
@@ -66,6 +74,7 @@ def description(key: str) -> str:
 def stt_options(available: list[str]) -> list[tuple[Any, str, str]]:
     result: list[tuple[Any, str, str]] = []
     placed: set[str] = set()
+    available = [*available, LIVE_TRANSLATE]
     for section, members in STT_SECTIONS:
         rows = [code for code in members if code in available]
         if not rows:
@@ -85,6 +94,7 @@ def model_options(available: list[str]) -> list[tuple[Any, str, str]]:
     expanded = set(available)
     if "managed_gemma" in expanded:
         expanded |= {"managed_gemma:cpu", "managed_gemma:gpu"}
+    expanded.add(LIVE_TRANSLATE)
     for section, members in MODEL_SECTIONS:
         rows = [code for code in members if code in expanded]
         if not rows:
