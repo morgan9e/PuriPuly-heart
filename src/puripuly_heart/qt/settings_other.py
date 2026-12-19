@@ -8,7 +8,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
-    QSpinBox,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -29,6 +28,7 @@ from puripuly_heart.qt.context import AppContext
 from puripuly_heart.qt.kit import (
     Page,
     Segmented,
+    SpinBox,
     Stepper,
     TextField,
     button,
@@ -372,8 +372,8 @@ class GeneralPage(Page):
         )
         self.osc_mode.picked.connect(lambda mode: self._apply_osc(mode=mode))
         card.add(t("settings.osc.mode"), fit_left(self.osc_mode))
-        self.send_port = QSpinBox()
-        self.receive_port = QSpinBox()
+        self.send_port = SpinBox()
+        self.receive_port = SpinBox()
         for widget, key in ((self.send_port, "send_port"), (self.receive_port, "receive_port")):
             widget.setRange(1, 65535)
             widget.setKeyboardTracking(False)

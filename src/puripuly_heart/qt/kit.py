@@ -4,6 +4,7 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QWheelEvent
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -118,7 +119,20 @@ class FlowLayout(QLayout):
                 item.widget().deleteLater()
 
 
-class ChoiceBox(QComboBox):
+class IgnoreWheel:
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        event.ignore()
+
+
+class SpinBox(IgnoreWheel, QSpinBox):
+    pass
+
+
+class Slider(IgnoreWheel, QSlider):
+    pass
+
+
+class ChoiceBox(IgnoreWheel, QComboBox):
     picked = Signal(object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -213,7 +227,7 @@ class SliderField(QWidget):
         self.minimum, self.step, self.fmt = minimum, step, fmt
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider = Slider(Qt.Orientation.Horizontal)
         self.slider.setRange(0, round((maximum - minimum) / step))
         self.slider.setMinimumWidth(220)
         self.label = QLabel()
@@ -648,7 +662,7 @@ class Page(QScrollArea):
         return widget
 
     def integer(self, field: str, minimum: int, maximum: int, suffix: str = "") -> QSpinBox:
-        widget = QSpinBox()
+        widget = SpinBox()
         widget.setRange(minimum, maximum)
         widget.setSuffix(suffix)
         widget.setKeyboardTracking(False)
