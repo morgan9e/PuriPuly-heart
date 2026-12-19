@@ -97,7 +97,7 @@ class ConversationPage(LogPage):
     def open_logs(self) -> None:
         from puripuly_heart.config.paths import user_config_dir
 
-        folder = user_config_dir() / "logs"
+        folder = user_config_dir()
         folder.mkdir(parents=True, exist_ok=True)
         open_url(QUrl.fromLocalFile(str(folder)).toString())
 
