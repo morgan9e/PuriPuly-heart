@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
     QGridLayout,
@@ -14,10 +14,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from puripuly_heart.core.audio.recent_recordings import recordings_dir, recordings_for
 from puripuly_heart.qt.context import AppContext
 from puripuly_heart.qt.dashboard import LogPage
 from puripuly_heart.qt.dialogs import Dialog
 from puripuly_heart.qt.kit import Page, button, muted
+from puripuly_heart.qt.playback import ClipPlayer
 from puripuly_heart.qt.theme import THEME
 from puripuly_heart.ui.i18n import t
 
@@ -86,9 +88,54 @@ class ConversationPage(LogPage):
         self.text_submitted.connect(
             lambda text: ctx.submit("text.submit", {"text": text}, quiet=True)
         )
+        self._clips = recordings_dir(ctx.settings_path)
+        self.player = ClipPlayer(self)
+        self.player.changed.connect(self._show_playing)
+        self.bubble_added.connect(self._watch_clip)
+        ctx.settings_changed.connect(self._sync_clips)
         ctx.conversation.connect(self.add_event)
 
+    def _watch_clip(self, utterance_id: str) -> None:
+        bubble = self._bubbles[utterance_id]
+        if bubble.turn.channel != "self":
+            return
+        bubble.play_clicked.connect(lambda: self._play(utterance_id))
+        for delay in (300, 2000):
+            QTimer.singleShot(delay, self, lambda: self._find_clip(utterance_id))
+
+    def _find_clip(self, utterance_id: str) -> None:
+        bubble = self._bubbles.get(utterance_id)
+        if bubble is not None and not bubble.play.isVisibleTo(bubble):
+            bubble.play.setVisible(bool(recordings_for(self._clips, utterance_id)))
+
+    def _sync_clips(self) -> None:
+        if self.ctx.value("recordings.enabled"):
+            return
+        self.player.stop()
+        for bubble in self._bubbles.values():
+            bubble.play.hide()
+
+    def _show_playing(self, current: str) -> None:
+        for key, bubble in self._bubbles.items():
+            bubble.set_playing(key == current)
+
+    def _play(self, utterance_id: str) -> None:
+        playing = self.player.current == utterance_id
+        self.player.stop()
+        if playing:
+            return
+        paths = recordings_for(self._clips, utterance_id)
+        if not paths:
+            self._bubbles[utterance_id].play.hide()
+            self.ctx.notice.emit("This recording is no longer saved", "error")
+            return
+        try:
+            self.player.play(utterance_id, paths)
+        except Exception as exc:
+            self.ctx.notice.emit(f"Could not play the recording: {exc}", "error")
+
     def clear(self) -> None:
+        self.player.stop()
         for bubble in self._bubbles.values():
             bubble.deleteLater()
         self._bubbles.clear()

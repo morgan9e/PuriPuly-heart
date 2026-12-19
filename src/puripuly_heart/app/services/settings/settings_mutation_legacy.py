@@ -138,6 +138,7 @@ ORDER24_UI_PROMPT_CLIPBOARD_STATE_SETTINGS_PATHS: Final[tuple[str, ...]] = (
     "intent.secrets.encrypted_file_path",
     "intent.ui.locale",
     "intent.ui.restore_last_state",
+    "intent.ui.keep_recordings",
     "state.peer_translation.eula_accepted",
     "state.integrated_context.bootstrapped",
     "intent.clipboard.auto_translate_enabled",

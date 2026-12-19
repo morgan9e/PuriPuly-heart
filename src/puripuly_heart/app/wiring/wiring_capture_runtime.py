@@ -143,6 +143,7 @@ class CaptureOwnerFactory:
     peer_state_sink: Callable[[PeerCaptureSessionSnapshot], None]
     peer_diagnostic_sink: Callable[[PeerCaptureDiagnostic], None]
     local_asr_diagnostic_sink: Callable[[object], None]
+    self_speech_observer: Callable[[object], None] | None = None
     microphone: SharedMicrophone = field(init=False)
 
     def __post_init__(self) -> None:
@@ -177,7 +178,10 @@ class CaptureOwnerFactory:
                 audio_gate_provider=lambda: audio_gate,
                 log_basic=self.log_basic,
             ),
-            vad_sink=create_self_capture_vad_sink_adapter(runtime_provider=lambda: vad_runtime),
+            vad_sink=create_self_capture_vad_sink_adapter(
+                runtime_provider=lambda: vad_runtime,
+                observer=self.self_speech_observer,
+            ),
             state_changed=self.self_state_sink,
             diagnostic_sink=self.self_diagnostic_sink,
             audio_gate_reset=audio_gate.reset if audio_gate is not None else None,

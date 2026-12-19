@@ -262,6 +262,7 @@ from puripuly_heart.config.voice_routing import (
     self_secondary_source_language_codes,
     uses_direct_voice,
 )
+from puripuly_heart.core.audio.recent_recordings import RecentRecordings, recordings_dir
 from puripuly_heart.core.chatgpt.session import ChatGptSession
 from puripuly_heart.core.clipboard.watcher import create_clipboard_watcher
 from puripuly_heart.core.clock import SystemClock
@@ -500,6 +501,7 @@ def compose_application_runtime(
     ingress = ApplicationIngressGate()
     pipeline = RuntimePipelineHandle()
     reading_service = ReadingService()
+    recordings = RecentRecordings(recordings_dir(config_path))
     control_events = ControlEvents()
     signatures = ProviderRuntimeSignatures(http_extensions=http_extensions)
     effects_state = SettingsRuntimeEffectsState()
@@ -1911,6 +1913,7 @@ def compose_application_runtime(
         peer_state_sink=on_peer_capture_state,
         peer_diagnostic_sink=require_peer().owner.on_runtime_diagnostic,
         local_asr_diagnostic_sink=(require_local_asr_diagnostics().transition_diagnostic),
+        self_speech_observer=recordings.observe,
     )
 
     def self_capture_owner() -> SelfCaptureSessionOwner:
@@ -2456,6 +2459,7 @@ def compose_application_runtime(
         if event_queue is None or owner is None:
             raise RuntimeError("UI Event Bridge owner is unavailable")
         owner.mic_final_sink = presentation.mic_final_sink
+        owner.source_link_sink = recordings.link
         return presentation.create_ui_event_bridge(
             event_queue=ObservedEventQueue(event_queue, control_events),
             runtime_logging=active_runtime_logging,
@@ -2763,6 +2767,7 @@ def compose_application_runtime(
         previous_photo = photo
         photo_owner.notify_policy_changed(route_changed=route_changed)
         readings.apply(snapshot.intent.readings)
+        recordings.apply(snapshot.intent.ui.keep_recordings)
         steamvr_dashboard.notify_state_changed()
         control._publish_committed(snapshot)
 
@@ -2880,6 +2885,12 @@ def compose_application_runtime(
                 owner_name="ReadingApplicationOwner",
                 callback_name="drain_assets",
                 callback=readings.drain_assets,
+            ),
+            application_shutdown_callback(
+                phase=SHUTDOWN_PHASE_OWNER_DRAIN_CANCEL,
+                owner_name="RecentRecordings",
+                callback_name="close",
+                callback=recordings.close,
             ),
             application_shutdown_callback(
                 phase=SHUTDOWN_PHASE_FREEZE_INGRESS,

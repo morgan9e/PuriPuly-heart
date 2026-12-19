@@ -32,6 +32,7 @@ from puripuly_heart.app.ports.settings_view import (
     DesktopOverlaySwapCaptionLanguagesIntent,
     GeneralSettingsSnapshot,
     ImmediateSettingsIntent,
+    KeepRecordingsSettingsIntent,
     LlmGpuDeviceEdit,
     LocaleSettingsIntent,
     LocalLlmBaseUrlEdit,
@@ -369,6 +370,7 @@ def general_settings_snapshot(settings: object) -> GeneralSettingsSnapshot:
         mandarin_pinyin=intent.readings.mandarin_pinyin,
         translation_context_level=intent.integrated_context.level,
         restore_last_state=intent.ui.restore_last_state,
+        keep_recordings=intent.ui.keep_recordings,
     )
 
 
@@ -652,6 +654,11 @@ def materialize_immediate_settings_intent(
         updated = _with_intent(
             updated,
             ui=replace(updated.intent.ui, restore_last_state=intent.enabled),
+        )
+    elif isinstance(intent, KeepRecordingsSettingsIntent):
+        updated = _with_intent(
+            updated,
+            ui=replace(updated.intent.ui, keep_recordings=intent.enabled),
         )
     elif isinstance(intent, PhotoEnabledSettingsIntent):
         updated = _with_intent(updated, photo=replace(updated.intent.photo, enabled=intent.enabled))

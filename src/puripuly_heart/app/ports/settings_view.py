@@ -175,6 +175,7 @@ class GeneralSettingsSnapshot:
     mandarin_pinyin: bool = False
     translation_context_level: TranslationContextLevel = DEFAULT_TRANSLATION_CONTEXT_LEVEL
     restore_last_state: bool = False
+    keep_recordings: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -310,6 +311,11 @@ class RestoreLastStateSettingsIntent:
 
 
 @dataclass(frozen=True, slots=True)
+class KeepRecordingsSettingsIntent:
+    enabled: bool
+
+
+@dataclass(frozen=True, slots=True)
 class PhotoEnabledSettingsIntent:
     enabled: bool
 
@@ -414,6 +420,7 @@ ImmediateSettingsIntent: TypeAlias = (
     | ClipboardSettingsIntent
     | ReadingSettingsIntent
     | RestoreLastStateSettingsIntent
+    | KeepRecordingsSettingsIntent
     | PhotoEnabledSettingsIntent
     | PhotoRouteSettingsIntent
     | PhotoServerSettingsIntent
@@ -651,6 +658,7 @@ __all__ = [
     "ReadingSetting",
     "ReadingSettingsIntent",
     "RestoreLastStateSettingsIntent",
+    "KeepRecordingsSettingsIntent",
     "SelfSttProviderEdit",
     "SelfVadSettingsIntent",
     "SelfVoiceRouteEdit",

@@ -30,6 +30,8 @@ class Turn:
 
 
 class TurnBubble(QFrame):
+    play_clicked = Signal()
+
     def __init__(self, turn: Turn, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.turn = turn
@@ -43,7 +45,15 @@ class TurnBubble(QFrame):
         for label in (self.source, self.translation):
             label.setWordWrap(True)
             label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        layout.addWidget(self.meta)
+        self.play = IconButton("play", size=28, icon_size=18)
+        self.play.clicked.connect(self.play_clicked)
+        self.play.hide()
+        header = QHBoxLayout()
+        header.setSpacing(6)
+        header.addWidget(self.meta)
+        header.addWidget(self.play)
+        header.addStretch(1)
+        layout.addLayout(header)
         layout.addWidget(self.source)
         layout.addWidget(self.translation)
         self.restyle()
@@ -63,6 +73,10 @@ class TurnBubble(QFrame):
         self.translation.setFont(THEME.font(22))
         self.translation.setStyleSheet(f"color: {p.neutral_dark};")
 
+    def set_playing(self, playing: bool) -> None:
+        self.play.icon_name = "stop" if playing else "play"
+        self.play.update()
+
     def refresh(self) -> None:
         who = "You" if self.turn.channel == "self" else "Them"
         self.meta.setText(f"{who} · {self.turn.time}")
@@ -75,6 +89,7 @@ class TurnBubble(QFrame):
 class LogPage(QWidget):
     text_submitted = Signal(str)
     turn_updated = Signal(str, str, str, object)
+    bubble_added = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -136,6 +151,7 @@ class LogPage(QWidget):
             )
             bubble = TurnBubble(turn)
             self._bubbles[utterance_id] = bubble
+            self.bubble_added.emit(utterance_id)
             self.column.insertWidget(self.column.count() - 1, bubble)
         turn = bubble.turn
         if topic == "transcript":

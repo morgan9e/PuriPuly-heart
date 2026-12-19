@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from puripuly_heart.app.ports.capture_vad_runtime import (
@@ -12,9 +13,12 @@ from puripuly_heart.core.audio.ownership import AudioSegmentTerminalReceipt, Own
 @dataclass(frozen=True, slots=True)
 class SelfCaptureVadSinkAdapter:
     runtime_provider: SelfCaptureVadEventRuntimeProvider
+    observer: Callable[[object], None] | None = None
 
     async def handle_vad_event(self, event: object) -> None:
         runtime = self._require_runtime()
+        if self.observer is not None:
+            self.observer(event)
         await runtime.handle_vad_event(event)
 
     async def handle_stream_input(self, event: OwnedStreamInput) -> None:

@@ -469,12 +469,13 @@ def create_peer_capture_vad_sink_adapter(
 def create_self_capture_vad_sink_adapter(
     *,
     runtime_provider: Callable[[], object | None],
+    observer: Callable[[object], None] | None = None,
 ) -> object:
     from puripuly_heart.app.adapters.self_capture.self_capture_vad_sink import (
         SelfCaptureVadSinkAdapter,
     )
 
-    return SelfCaptureVadSinkAdapter(runtime_provider=runtime_provider)
+    return SelfCaptureVadSinkAdapter(runtime_provider=runtime_provider, observer=observer)
 
 
 def create_provider_verifier() -> ProviderVerifierPort:

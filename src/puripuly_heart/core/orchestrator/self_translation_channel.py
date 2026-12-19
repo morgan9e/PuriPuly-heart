@@ -168,6 +168,9 @@ class SelfTranslationChannelOwner:
     diagnostics: TranslationLatencyDiagnosticsOwner = field(repr=False)
     clock: Clock
     mic_final_sink: Callable[[Transcript], None] | None = field(default=None, repr=False)
+    source_link_sink: Callable[[UUID, tuple[UUID, ...]], None] | None = field(
+        default=None, repr=False
+    )
     _last_promo_time: float | None = field(init=False, default=None)
     _promo_eligible: bool = field(init=False, default=False)
     _accepting_events: bool = field(init=False, default=True)
@@ -1420,6 +1423,8 @@ class SelfTranslationChannelOwner:
         output_utterance_id: UUID,
         source_utterance_ids: tuple[UUID, ...],
     ) -> None:
+        if self.source_link_sink is not None:
+            self.source_link_sink(output_utterance_id, source_utterance_ids)
         self.diagnostics.inherit_latency(
             LatencyInheritanceDiagnostic(
                 channel="self",

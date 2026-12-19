@@ -813,10 +813,13 @@ class SecretsIntent:
 class UiIntent:
     locale: str = "en"
     restore_last_state: bool = False
+    keep_recordings: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.restore_last_state, bool):
             raise ValueError("ui restore_last_state must be a boolean")
+        if not isinstance(self.keep_recordings, bool):
+            raise ValueError("ui keep_recordings must be a boolean")
 
 
 @dataclass(frozen=True, slots=True)

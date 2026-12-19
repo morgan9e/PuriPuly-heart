@@ -469,6 +469,11 @@ class GeneralPage(Page):
             t("settings.description.audio.input_device"),
             self.choice("audio.input_device", self._microphone_options),
         )
+        card.add(
+            t("settings.recordings.title"),
+            fit_left(self.switch("recordings.enabled")),
+            t("settings.description.recordings.enabled"),
+        )
         loopback = self.section(t("settings.section.loopback_audio"))
         target = self.choice(
             "audio.target",
