@@ -47,6 +47,7 @@ from puripuly_heart.app.ports.settings_view import (
     OverlayTranslationSettingsIntent,
     OverlayVrCompatibilitySettingsIntent,
     PeerExpectedLanguagesIntent,
+    PeerSkippedLanguagesIntent,
     PeerSttProviderEdit,
     PeerVadHangoverIntent,
     PeerVadPreRollIntent,
@@ -378,6 +379,7 @@ IMMEDIATE = {
     "peer_vad.hangover_ms": lambda v: PeerVadHangoverIntent(v),
     "peer_vad.pre_roll_ms": lambda v: PeerVadPreRollIntent(v),
     "peer_expected_languages": lambda v: PeerExpectedLanguagesIntent(tuple(v)),
+    "peer_skipped_languages": lambda v: PeerSkippedLanguagesIntent(tuple(v)),
     "translation.context_level": lambda v: TranslationContextSettingsIntent(v),
 }
 PROVIDER_EDITS = {
@@ -460,7 +462,9 @@ OBJECT_FIELDS = frozenset(
         "translation.connection_history",
     }
 )
-LIST_FIELDS = frozenset({"peer_expected_languages", "stt.cloud_free_tier_providers"})
+LIST_FIELDS = frozenset(
+    {"peer_expected_languages", "peer_skipped_languages", "stt.cloud_free_tier_providers"}
+)
 OPTIONAL_STRING_FIELDS = frozenset({"translation.previous_llm_model"})
 
 FREE_FORM_SETTINGS_FIELDS = frozenset(
@@ -1368,6 +1372,7 @@ class ApplicationControlOwner:
                 "peer_source_modes": ["manual", "auto"],
             },
             "peer_expected_languages": language_codes,
+            "peer_skipped_languages": language_codes,
             "stt.provider": [item.value for item in STTProviderName],
             "peer_stt.provider": [item.value for item in STTProviderName],
             "stt.cloud_free_tier_providers": [item.value for item in CLOUD_FREE_TIER_STT_PROVIDERS],
@@ -1448,6 +1453,11 @@ class ApplicationControlOwner:
                 "peer_expected_languages": {
                     "type": "array<string>",
                     "items": "/choices/peer_expected_languages",
+                    "empty_allowed": True,
+                },
+                "peer_skipped_languages": {
+                    "type": "array<string>",
+                    "items": "/choices/peer_skipped_languages",
                     "empty_allowed": True,
                 },
                 "stt.cloud_free_tier_providers": {
@@ -4556,7 +4566,7 @@ def _validate_settings_field(
         valid = 0 <= value <= 1
     elif name in {"self_vad.speech_threshold", "peer_vad.speech_threshold"}:
         valid = is_valid_vad_onset_threshold(value)
-    elif name == "peer_expected_languages":
+    elif name in {"peer_expected_languages", "peer_skipped_languages"}:
         valid = all(item in language_codes for item in value)
     elif name == "languages":
         language_fields = {

@@ -1112,7 +1112,7 @@ class _SonioxSession(STTBackendSession):
                 )
             return
 
-        provisional: list[str] = []
+        provisional: list[_FinalToken] = []
         for token in tokens:
             if self._event_projection.retired:
                 return
@@ -1132,7 +1132,19 @@ class _SonioxSession(STTBackendSession):
             is_final = bool(token.get("is_final"))
             if not is_final:
                 if text not in {"<fin>", "<end>"}:
-                    provisional.append(text)
+                    raw_language = token.get("language")
+                    provisional.append(
+                        _FinalToken(
+                            text=text,
+                            start_ms=None,
+                            end_ms=None,
+                            language=(
+                                raw_language.strip().lower()
+                                if isinstance(raw_language, str)
+                                else ""
+                            ),
+                        )
+                    )
                 continue
             if text == "<fin>":
                 if self._event_projection.is_scoped:
@@ -1210,14 +1222,15 @@ class _SonioxSession(STTBackendSession):
         ):
             sequence = self._event_projection.next_update_sequence(identity)
             if sequence is not None:
+                preview_tokens = [*self._scoped_tokens, *provisional]
                 accepted = await self._event_projection.admit_update(
                     STTProviderTurnUpdate(
                         identity=identity,
                         sequence=sequence,
                         stability="provisional",
                         assembly="replace",
-                        text="".join(token.text for token in self._scoped_tokens)
-                        + "".join(provisional),
+                        text="".join(token.text for token in preview_tokens),
+                        final_language_runs=self._language_runs_for_tokens(preview_tokens),
                         observed_at=observed_at,
                     )
                 )

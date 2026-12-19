@@ -101,6 +101,10 @@ def get_llm_language_name(code: str) -> str:
     return info.name if info else "English"
 
 
+def language_family(code: str) -> str:
+    return code.strip().replace("_", "-").split("-", 1)[0].lower()
+
+
 def map_detected_language_for_llm(language: str) -> DetectedLanguageForLLM | None:
     normalized = language.strip().replace("_", "-").lower()
     if normalized == "zh":

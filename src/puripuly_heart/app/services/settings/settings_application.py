@@ -47,6 +47,7 @@ from puripuly_heart.app.ports.settings_view import (
     OverlayTranslationSettingsIntent,
     OverlayVrCompatibilitySettingsIntent,
     PeerExpectedLanguagesIntent,
+    PeerSkippedLanguagesIntent,
     PeerSttProviderEdit,
     PeerVadHangoverIntent,
     PeerVadPreRollIntent,
@@ -356,6 +357,7 @@ def general_settings_snapshot(settings: object) -> GeneralSettingsSnapshot:
         clipboard_auto_translate_enabled=intent.clipboard.auto_translate_enabled,
         telemetry_enabled=intent.telemetry.enabled,
         peer_expected_languages=tuple(intent.languages.peer_expected_languages),
+        peer_skipped_languages=tuple(intent.languages.peer_skipped_languages),
         photo_enabled=intent.photo.enabled,
         photo_route=intent.photo.route,
         photo_delete_translated=intent.photo.delete_translated,
@@ -689,6 +691,14 @@ def materialize_immediate_settings_intent(
         updated = _with_intent(
             updated,
             photo=replace(updated.intent.photo, delete_translated=intent.enabled),
+        )
+    elif isinstance(intent, PeerSkippedLanguagesIntent):
+        updated = _with_intent(
+            updated,
+            languages=replace(
+                updated.intent.languages,
+                peer_skipped_languages=list(intent.languages),
+            ),
         )
     elif isinstance(intent, PeerExpectedLanguagesIntent):
         languages = replace(

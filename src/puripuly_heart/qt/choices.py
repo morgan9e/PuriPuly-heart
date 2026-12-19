@@ -23,6 +23,7 @@ FIELD_PATHS = {
     "overlay.translation.enabled": "overlay.show_translation",
     "overlay.vr_compatibility_mode": "overlay.vr_compatibility_mode",
     "peer_expected_languages": "languages.peer_expected_languages",
+    "peer_skipped_languages": "languages.peer_skipped_languages",
     "restore_last_state.enabled": "ui.restore_last_state",
     "recordings.enabled": "ui.keep_recordings",
     "peer_stt.provider": "peer_stt.provider",
@@ -90,7 +91,10 @@ HIDDEN_FIELDS = frozenset(
 SECTIONS = (
     ("General", ("locale", "clipboard.", "telemetry.")),
     ("Audio", ("audio.",)),
-    ("Recognition", ("stt.", "self_vad.", "peer_vad.", "peer_expected_languages")),
+    (
+        "Recognition",
+        ("stt.", "self_vad.", "peer_vad.", "peer_expected_languages", "peer_skipped_languages"),
+    ),
     ("Translation", ("translation.", "local_llm.")),
     ("Chatbox and OSC", ("chatbox.", "vrc_mic_intercept.", "osc.")),
     ("Captions", ("overlay.",)),
@@ -173,6 +177,7 @@ LABELS = {
     "overlay.translation.enabled": "Show translations",
     "overlay.vr_compatibility_mode": "VR compatibility mode",
     "peer_expected_languages": "Their expected languages",
+    "peer_skipped_languages": "Skip these languages",
     "peer_vad.hangover_ms": "Their speech end delay (ms)",
     "peer_vad.pre_roll_ms": "Their speech pre-roll (ms)",
     "peer_vad.speech_threshold": "Their speech sensitivity",

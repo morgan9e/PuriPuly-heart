@@ -66,6 +66,7 @@ ORDER22_STT_LANGUAGE_AUDIO_SETTINGS_PATHS: Final[tuple[str, ...]] = (
     "intent.languages.peer_target_language",
     "intent.languages.peer_source_mode",
     "intent.languages.peer_expected_languages",
+    "intent.languages.peer_skipped_languages",
     "intent.languages.recent_source_languages",
     "intent.languages.recent_target_languages",
     "intent.audio.ring_buffer_ms",

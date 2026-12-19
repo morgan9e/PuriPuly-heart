@@ -161,6 +161,7 @@ class GeneralSettingsSnapshot:
     clipboard_auto_translate_enabled: bool
     telemetry_enabled: bool
     peer_expected_languages: tuple[str, ...]
+    peer_skipped_languages: tuple[str, ...]
     photo_enabled: bool = True
     photo_route: str = "managed"
     photo_delete_translated: bool = False
@@ -353,6 +354,11 @@ class PeerExpectedLanguagesIntent:
 
 
 @dataclass(frozen=True, slots=True)
+class PeerSkippedLanguagesIntent:
+    languages: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class CustomVocabularySettingsIntent:
     source_language: str
     terms: tuple[str, ...]
@@ -426,6 +432,7 @@ ImmediateSettingsIntent: TypeAlias = (
     | PhotoServerSettingsIntent
     | PhotoDeleteTranslatedSettingsIntent
     | PeerExpectedLanguagesIntent
+    | PeerSkippedLanguagesIntent
     | CustomVocabularySettingsIntent
     | OverlayTargetSettingsIntent
     | OverlayTranslationSettingsIntent
@@ -635,6 +642,7 @@ __all__ = [
     "OverlayTranslationSettingsIntent",
     "OverlayVrCompatibilitySettingsIntent",
     "PeerExpectedLanguagesIntent",
+    "PeerSkippedLanguagesIntent",
     "PeerSttProviderEdit",
     "PeerVadHangoverIntent",
     "PeerVadPreRollIntent",

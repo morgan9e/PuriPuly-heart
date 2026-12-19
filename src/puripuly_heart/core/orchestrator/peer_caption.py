@@ -31,6 +31,7 @@ from puripuly_heart.core.orchestrator.translation_turn import (
     _native_peer_source_groups,
     _source_speaker_runs,
     _translation_turn_child_id,
+    without_skipped_peer_segments,
 )
 from puripuly_heart.core.overlay.peer_caption_layout import estimate_peer_translation_lines
 from puripuly_heart.core.overlay.sink import (
@@ -741,6 +742,7 @@ class PeerCaptionOwner:
             source_groups = (
                 _FinalTranscriptSegment(transcript.text, "", source_text_end=len(transcript.text)),
             )
+        source_groups = without_skipped_peer_segments(transcript, source_groups, config.value)
         fragments = tuple(
             _final_transcript_fragment(
                 transcript,

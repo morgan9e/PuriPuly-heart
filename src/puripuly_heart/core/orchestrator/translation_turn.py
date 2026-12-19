@@ -202,6 +202,35 @@ def _final_transcript_segments(
     return tuple(segments)
 
 
+def without_skipped_peer_segments(
+    transcript: Transcript,
+    segments: tuple[_FinalTranscriptSegment, ...],
+    configuration: TranslationRuntimeConfig,
+) -> tuple[_FinalTranscriptSegment, ...]:
+    return tuple(
+        segment
+        for segment in segments
+        if not configuration.peer_language_is_skipped(_segment_language(transcript, segment))
+    )
+
+
+def peer_transcript_is_skipped(
+    transcript: Transcript, configuration: TranslationRuntimeConfig
+) -> bool:
+    segments = _final_transcript_segments(transcript, split_speakers=False)
+    return bool(segments) and not without_skipped_peer_segments(transcript, segments, configuration)
+
+
+def _segment_language(transcript: Transcript, segment: _FinalTranscriptSegment) -> str:
+    if segment.language:
+        return segment.language
+    context = transcript.reading_context.sliced(
+        transcript.text, segment.source_text_start, segment.source_text_end
+    )
+    languages = {run.language for run in context.language_runs if run.text.strip()}
+    return languages.pop() if len(languages) == 1 else context.detected_language
+
+
 def _source_speaker_runs(
     transcript: Transcript, start: int, end: int
 ) -> tuple[FinalSpeakerRun, ...]:
@@ -1453,6 +1482,10 @@ class TranslationTurnLifecycleOwner:
                 request.transcript,
                 split_speakers=request.turn_kind == "peer",
             )
+            if request.turn_kind == "peer":
+                segments = without_skipped_peer_segments(
+                    request.transcript, segments, request.config_snapshot.value
+                )
         child_specs = [
             (segment_index, target_index, segment, target_language)
             for segment_index, segment in enumerate(segments)

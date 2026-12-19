@@ -45,6 +45,7 @@ CUSTOM_VOCABULARY_PROVIDERS = frozenset(
     {"rolling_free", "deepgram", "soniox", "gemini_transcribe", "qwen_audio", "elevenlabs_scribe"}
 )
 PEER_HINT_PROVIDERS = frozenset({"rolling_free", "soniox", "gemini_transcribe", "qwen_audio"})
+PEER_SKIP_PROVIDERS = frozenset({"rolling_free", "soniox", "gemini_transcribe", "local_qwen_gpu"})
 LOCAL_GPU_STT = frozenset({"local_qwen_gpu", "local_cohere_gpu"})
 CUSTOM_STT = frozenset({"custom", "custom_offline", "custom_realtime"})
 DIARIZATION_PROVIDERS = frozenset({"soniox", "elevenlabs_scribe"})

@@ -7,6 +7,7 @@ from typing import Callable, Literal, Protocol, cast
 
 from puripuly_heart.config.vad_defaults import DEFAULT_STABLE_VAD_HANGOVER_MS
 from puripuly_heart.core.chatbox_format import DEFAULT_CHATBOX_SOURCE_FORMAT
+from puripuly_heart.core.language import language_family
 
 TranslationRuntimeConfigField = Literal[
     "source_language",
@@ -16,6 +17,7 @@ TranslationRuntimeConfigField = Literal[
     "peer_source_language",
     "peer_target_language",
     "peer_source_mode",
+    "peer_skipped_languages",
     "system_prompt",
     "chatbox_include_source",
     "chatbox_source_format",
@@ -59,6 +61,7 @@ class TranslationRuntimeConfig:
     peer_source_language: str = ""
     peer_target_language: str = ""
     peer_source_mode: str = "manual"
+    peer_skipped_languages: tuple[str, ...] = ()
     system_prompt: str = ""
     chatbox_include_source: bool = True
     chatbox_source_format: str = DEFAULT_CHATBOX_SOURCE_FORMAT
@@ -103,6 +106,14 @@ class TranslationRuntimeConfig:
         normalized_targets = (target_language, *secondary_targets[:1])
         object.__setattr__(self, "target_language", target_language)
         object.__setattr__(self, "self_target_languages", normalized_targets)
+
+    def peer_language_is_skipped(self, language: str) -> bool:
+        return (
+            self.peer_source_mode == "auto"
+            and bool(language.strip())
+            and language_family(language)
+            in {language_family(skipped) for skipped in self.peer_skipped_languages}
+        )
 
     @property
     def chatbox_retention_format(self) -> str | None:
@@ -227,7 +238,12 @@ _FIELDS_BY_CATEGORY: dict[
     ),
     TranslationRuntimeConfigCategory.PROMPT: frozenset({"system_prompt"}),
     TranslationRuntimeConfigCategory.OUTPUT: frozenset(
-        {"chatbox_include_source", "chatbox_source_format", "fallback_transcript_only"}
+        {
+            "chatbox_include_source",
+            "chatbox_source_format",
+            "fallback_transcript_only",
+            "peer_skipped_languages",
+        }
     ),
     TranslationRuntimeConfigCategory.ENABLEMENT: frozenset(
         {

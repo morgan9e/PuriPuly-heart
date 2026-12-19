@@ -26,6 +26,7 @@ from puripuly_heart.qt.labels import (
     LIVE_TRANSLATE,
     LOCAL_GPU_STT,
     PEER_HINT_PROVIDERS,
+    PEER_SKIP_PROVIDERS,
     connection_label,
     language_label,
     model_options,
@@ -65,6 +66,7 @@ class ApiPage(Page):
         self._build_managed()
         self._build_vocabulary()
         self._build_peer_hints()
+        self._build_peer_skips()
         self._build_keys()
         self._build_prompt()
         self.finish()
@@ -531,6 +533,24 @@ class ApiPage(Page):
         card.add_full(editor)
         self.on_sync(lambda: editor.set_values(self.ctx.value("peer_expected_languages") or []))
 
+    def _build_peer_skips(self) -> None:
+        card = self.section(
+            t("settings.peer_skipped_languages.title"),
+            t("settings.description.peer_skipped_languages"),
+        )
+        self.cards["peer_skips"] = card
+        editor = TagEditor(
+            t("settings.peer_auto_languages.add"),
+            options=lambda: [
+                (code, language_label(code))
+                for code in self.ctx.choice_list("peer_skipped_languages")
+            ],
+            label=language_label,
+        )
+        editor.changed.connect(lambda values: self.ctx.apply({"peer_skipped_languages": values}))
+        card.add_full(editor)
+        self.on_sync(lambda: editor.set_values(self.ctx.value("peer_skipped_languages") or []))
+
     def _build_keys(self) -> None:
         card = self.section(t("settings.section.api_keys"))
         header = QWidget()
@@ -626,6 +646,7 @@ class ApiPage(Page):
             stt in CUSTOM_VOCABULARY_PROVIDERS or stt == "local_kanaria_ja"
         )
         self.cards["peer_hints"].setVisible(peer in PEER_HINT_PROVIDERS)
+        self.cards["peer_skips"].setVisible(peer in PEER_SKIP_PROVIDERS)
         free = (
             set(self.ctx.value("stt.cloud_free_tier_providers") or [])
             if "rolling_free" in providers

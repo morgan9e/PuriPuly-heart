@@ -27,4 +27,5 @@ class TranslationRuntimeSettingsValues:
     low_latency_spec_retry_max: int
     concurrency_limit: int
     self_direct_voice: bool = False
+    peer_skipped_languages: tuple[str, ...] = ()
     context_level: TranslationContextLevel = DEFAULT_TRANSLATION_CONTEXT_LEVEL

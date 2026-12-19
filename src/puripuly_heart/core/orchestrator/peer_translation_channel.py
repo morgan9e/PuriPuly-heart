@@ -52,6 +52,7 @@ from puripuly_heart.core.orchestrator.translation_turn import (
     TranslationTurnOutcome,
     TranslationTurnProcessResult,
     TranslationTurnRequest,
+    peer_transcript_is_skipped,
 )
 from puripuly_heart.core.speaker_identity import PeerSpeakerIdentityAllocator
 from puripuly_heart.core.stt.backend import (
@@ -76,6 +77,7 @@ from puripuly_heart.domain.events import (
 )
 from puripuly_heart.domain.models import (
     ChannelId,
+    FinalLanguageRun,
     Transcript,
     Translation,
 )
@@ -513,7 +515,7 @@ class PeerTranslationChannelOwner:
             await self.cloud_captions.partial(
                 Transcript(
                     unit.identity.unit_id,
-                    unit.text,
+                    self._preview_text(unit.text, unit.final_language_runs),
                     False,
                     created_at=unit.observed_at,
                     channel="peer",
@@ -750,6 +752,21 @@ class PeerTranslationChannelOwner:
                     None,
                 )
             provider_id, scope, sealed, native_segment = metadata
+            if peer_transcript_is_skipped(
+                event.transcript, self.translation_runtime_config_snapshot().value
+            ):
+                self.diagnostics.emit(
+                    RuntimeDiagnostic(
+                        message=(
+                            "[Pipeline] turn_result channel=peer utterance_id=%s "
+                            "origin=peer recognition=skipped_language"
+                        ),
+                        args=(event.transcript.utterance_id,),
+                        diagnostic_only=True,
+                    )
+                )
+                await self.cloud_captions.retire(event.transcript.utterance_id)
+                return
             if native_segment is not None or self._cloud_captions_accept(provider_id):
                 await self.cloud_captions.final(
                     event.transcript,
@@ -821,7 +838,7 @@ class PeerTranslationChannelOwner:
         await self.cloud_captions.partial(
             Transcript(
                 identity.segment.segment_id,
-                event.text,
+                self._preview_text(event.text, event.final_language_runs),
                 False,
                 created_at=(
                     event.first_nonempty_at
@@ -840,6 +857,16 @@ class PeerTranslationChannelOwner:
             ),
             config=self.translation_runtime_config_snapshot(),
             source_is_current=event.is_current,
+        )
+
+    def _preview_text(self, text: str, runs: tuple[FinalLanguageRun, ...]) -> str:
+        configuration = self.translation_runtime_config_snapshot().value
+        if "".join(run.text for run in runs) != text or not any(
+            configuration.peer_language_is_skipped(run.language) for run in runs
+        ):
+            return text
+        return "".join(
+            run.text for run in runs if not configuration.peer_language_is_skipped(run.language)
         )
 
     def _require_ingress(self) -> None:

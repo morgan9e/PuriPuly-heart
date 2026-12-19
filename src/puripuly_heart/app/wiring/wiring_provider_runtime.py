@@ -106,6 +106,7 @@ def project_translation_runtime_settings_from_vnext(
         peer_source_language=languages.peer_source_language,
         peer_target_language=languages.peer_target_language,
         peer_source_mode=languages.peer_source_mode,
+        peer_skipped_languages=tuple(languages.peer_skipped_languages),
         self_source_mode=effective_self_stt_source_mode(settings),
         system_prompt=resolve_system_prompt(
             settings.intent.prompts.system_prompt_override,
